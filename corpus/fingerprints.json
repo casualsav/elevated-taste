@@ -3,6 +3,18 @@
     "dhash": "10013006064e2649864c940105630d620d620563056305620d630d6385630563",
     "checked": "2026-11-25"
   },
+  "production/catalyst-orders": {
+    "dhash": "240605620d63856305628d630d630d630d628d630d630d630d630d630d630563",
+    "checked": "2026-11-30"
+  },
+  "production/mui-crud": {
+    "dhash": "a01e98012003240b180436a852231aa3128b0540000000120019001e10181018",
+    "checked": "2026-11-30"
+  },
+  "production/mui-dashboard": {
+    "dhash": "880ea016222a2ecc26cc122c25e3a04180d3012c07243f22392080de96583278",
+    "checked": "2026-11-30"
+  },
   "production/shadcn-dashboard": {
     "dhash": "9093926c3364119210111b1c5b1c1c2a3118198d198d190c192c198c188c1268",
     "checked": "2026-11-25"
