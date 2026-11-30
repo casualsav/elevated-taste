@@ -1,0 +1,59 @@
+{
+  "color": {
+    "bg": "#fcfcfc",
+    "surface": "#f5f6fa",
+    "surface-2": "#eceef4",
+    "fg": "#0b0e14",
+    "muted": "#47536b",
+    "accent": "#027af2",
+    "roles": {
+      "link": "#027af2",
+      "selection-bg": "rgba(218,222,231,0.5)",
+      "hover-bg": "rgba(218,222,231,0.2)",
+      "cta-bg": "#05070a",
+      "cta-gradient": "linear-gradient(#333c4d, #0b0e14)",
+      "border": "rgba(194,201,214,0.4)",
+      "border-strong": "#dadee7",
+      "success": "#1aa251",
+      "warning": "#e0b400",
+      "danger": "#fd5361"
+    },
+    "dark": {
+      "bg": "#05070a",
+      "surface": "#0c1017",
+      "fg": "#ffffff",
+      "muted": "#94a0b8",
+      "accent": "#3399ff",
+      "border": "#333c4d"
+    }
+  },
+  "type": {
+    "families": ["Inter", "system-ui", "sans-serif"],
+    "scale": ["0.75rem", "0.875rem", "1rem", "1.125rem", "1.25rem", "1.5rem", "2.25rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.2, 1.5]
+  },
+  "space": {
+    "base": "8px",
+    "scale": ["2px", "4px", "8px", "10px", "12px", "16px", "24px", "32px"]
+  },
+  "radius": ["4px", "8px", "12px", "9999px"],
+  "shadow": [
+    "rgb(255,255,255) 0px 1px 0px 0px inset, rgba(223,226,231,0.4) 0px -1px 0px 0px inset, rgba(223,226,231,0.5) 0px 1px 2px 0px",
+    "0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px rgba(0,0,0,0.14), 0px 1px 10px rgba(0,0,0,0.12)",
+    "0px 8px 10px -5px rgba(0,0,0,0.2), 0px 16px 24px 2px rgba(0,0,0,0.14), 0px 6px 30px 5px rgba(0,0,0,0.12)"
+  ],
+  "motion": {
+    "durations": ["150ms", "200ms", "225ms", "300ms"],
+    "easings": ["cubic-bezier(0.4, 0, 0.2, 1)", "cubic-bezier(0.4, 0, 0.6, 1)"],
+    "triggers": ["hover", "scroll-progress", "load"],
+    "techniques": ["sticky-pin-header-footer", "hover-tint", "beveled-button-press", "drawer-slide-in"],
+    "scroll_effects": [
+      { "name": "sticky-table-header", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "pinned-pagination-footer", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" }
+    ],
+    "stack": ["CSS position:sticky", "CSS @keyframes (in-right)", "CSS transitions", "MUI / Emotion", "MUI TouchRipple"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Applied 'template' (Custom Theme) palette, not MUI's default blue — primary is hsl(210 98% 48%)=#027af2, neutral ramp is cool hue ~220. The near-white page ground (#fcfcfc) vs tinted chrome paper (#f5f6fa) distinction is the key relationship. 'Create' CTA is a near-black gradient, deliberately NOT the accent. Channel tokens (R G B triplets) drive alpha composition and the light/dark swap; dark values corroborated against desktop-dark.png. Dropped the MUI docs-site chrome (IBM Plex Sans, the full 24-step shadow ramp) that frames the live demo but isn't part of the template. 14px base confirmed in profile (261 of all fontSize hits). reduced_motion=not-respected per craft probe."
+}
