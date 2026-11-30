@@ -425,6 +425,38 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "catalyst-orders",
+    "url": "https://catalyst-demo.tailwindui.com/orders",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-11-30",
+    "award_type": "Curated",
+    "score": null,
+    "tags": [
+      "saas",
+      "dashboard",
+      "data-table",
+      "b2b",
+      "tailwind",
+      "zinc",
+      "light",
+      "dark",
+      "admin"
+    ],
+    "when_to_use": [
+      "data-table",
+      "dashboard",
+      "navigation"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "catalyst",
     "url": "https://catalyst-demo.tailwindui.com",
     "source": "manual",
@@ -1762,6 +1794,71 @@
     "directions": [
       "expressive",
       "minimalist"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "mui-crud",
+    "url": "https://mui.com/material-ui/getting-started/templates/crud-dashboard/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-11-30",
+    "award_type": "Template (live demo)",
+    "score": null,
+    "tags": [
+      "dashboard",
+      "admin",
+      "data-table",
+      "saas",
+      "b2b",
+      "crud",
+      "dark"
+    ],
+    "when_to_use": [
+      "dashboard",
+      "data-table",
+      "navigation",
+      "settings"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": "https://mui.com/material-ui/getting-started/templates/",
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "mui-dashboard",
+    "url": "https://mui.com/material-ui/getting-started/templates/dashboard/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-11-30",
+    "award_type": null,
+    "score": null,
+    "tags": [
+      "dashboard",
+      "saas",
+      "b2b",
+      "data-table",
+      "admin",
+      "app-shell",
+      "analytics",
+      "light",
+      "dark",
+      "material"
+    ],
+    "when_to_use": [
+      "dashboard",
+      "data-table",
+      "navigation",
+      "settings"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
     ],
     "gallery_url": null,
     "robots_ok": true,
