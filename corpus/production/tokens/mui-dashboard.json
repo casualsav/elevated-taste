@@ -1,0 +1,59 @@
+{
+  "color": {
+    "bg": "#f4f6fa",
+    "surface": "#ffffff",
+    "surface-2": "#fcfcfc",
+    "fg": "#0b0e14",
+    "muted": "#47536b",
+    "subtle": "#566481",
+    "border": "rgba(194,201,214,0.4)",
+    "accent": "#026bd4",
+    "roles": {
+      "accent-strong": "#0073e6",
+      "success-fg": "#1f7a1f",
+      "success-bg": "#f6fef6",
+      "success-border": "#c5f7c5",
+      "danger-fg": "#c20a0a",
+      "danger-bg": "#fff0f0",
+      "chip-neutral-bg": "rgba(218,222,231,0.3)",
+      "cta": "#05070a",
+      "focus-ring": "rgba(2,122,242,0.5)"
+    },
+    "dark": {
+      "bg": "#05070a",
+      "surface": "#0b0e14",
+      "fg": "#ffffff",
+      "muted": "#94a0b8",
+      "accent": "#66b3ff",
+      "border": "#333c4d"
+    }
+  },
+  "type": {
+    "families": ["Inter", "system-ui", "sans-serif"],
+    "scale": ["0.75rem", "0.8125rem", "0.875rem", "1rem", "1.125rem", "1.25rem", "1.5rem", "2.25rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.2, 1.334, 1.5, 1.75]
+  },
+  "space": {
+    "base": "8px",
+    "scale": ["4px", "8px", "10px", "16px", "24px"]
+  },
+  "radius": ["5px", "6px", "8px", "12px", "999px"],
+  "shadow": [
+    "inset 0 0 0 1.5px rgba(0,0,0,0.04)",
+    "0 1px 0 0 rgba(255,255,255,1) inset, 0 -1px 0 0 rgba(223,226,231,0.4) inset, 0 1px 2px 0 rgba(223,226,231,0.5)",
+    "0px 3px 1px -2px rgba(0,0,0,0.2), 0px 2px 2px 0px rgba(0,0,0,0.14), 0px 1px 5px 0px rgba(0,0,0,0.12)"
+  ],
+  "motion": {
+    "durations": ["100ms", "120ms", "150ms", "200ms", "300ms"],
+    "easings": ["cubic-bezier(0.4, 0, 0.2, 1)", "cubic-bezier(0.66, 0, 0.34, 1)", "ease"],
+    "triggers": ["hover", "load"],
+    "techniques": ["direction-colored-sparkline", "sticky-table-header", "slide-in-drawer", "hover-tint"],
+    "scroll_effects": [
+      { "name": "sticky-data-grid-header", "property": "position", "trigger": "scroll-progress", "safety": "production-safe" }
+    ],
+    "stack": ["CSS @keyframes", "CSS position:sticky", "MUI transitions"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Light-first with a true dark re-theme (craft.theme.supportsDark). Canvas is a faint cool tint hsl(220,35%,97%), not pure white; cards are #fff lifted by an inset hairline ring (rgba(0,0,0,0.04) 1.5px inset) + translucent border, not a drop shadow. Type is Inter (IBM Plex in the JSON is MUI docs chrome, excluded). Dark values read from craft.theme.dark; muted/accent approximated to nearest hex. KPI figure ≈ h2 (600 2.25rem/1.2). reduced-motion NOT gated (0 PRM rules)."
+}
