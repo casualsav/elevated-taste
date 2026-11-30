@@ -1,0 +1,54 @@
+{
+  "color": {
+    "bg": "#f4f4f5",
+    "surface": "#ffffff",
+    "fg": "#09090b",
+    "muted": "#71717b",
+    "subtle": "#9f9fa9",
+    "accent": "#18181b",
+    "roles": {
+      "primary-button-bg": "#18181b",
+      "primary-button-fg": "#ffffff",
+      "focus-ring": "#3080ff",
+      "hairline": "rgba(9,9,11,0.05)",
+      "header-rule": "rgba(9,9,11,0.10)",
+      "row-hover": "rgba(9,9,11,0.025)",
+      "nav-hover": "rgba(9,9,11,0.05)",
+      "current-indicator": "#09090b",
+      "avatar-ring": "rgba(0,0,0,0.10)"
+    },
+    "dark": {
+      "bg": "#09090b",
+      "surface": "#18181b",
+      "fg": "#ffffff",
+      "muted": "#9f9fa9",
+      "accent": "#52525c",
+      "hairline": "rgba(255,255,255,0.05)"
+    }
+  },
+  "type": {
+    "families": ["Inter"],
+    "scale": ["0.75rem", "0.875rem", "1rem", "1.25rem", "1.5rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.25, 1.43, 1.5],
+    "features": ["cv11"]
+  },
+  "space": {
+    "base": "4px",
+    "scale": ["4px", "8px", "16px", "24px", "40px"]
+  },
+  "radius": ["6px", "8px", "9999px"],
+  "shadow": [
+    "0 1px 2px rgba(9,9,11,0.05)"
+  ],
+  "motion": {
+    "durations": ["150ms"],
+    "easings": ["cubic-bezier(0.4, 0, 0.2, 1)"],
+    "triggers": ["hover", "focus"],
+    "techniques": ["interactive-row-tint", "stretched-row-link", "touch-target-overlay"],
+    "scroll_effects": [],
+    "stack": ["CSS transitions", "IntersectionObserver (Next.js link prefetch, not reveal)"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Tailwind v4 default zinc ramp; the full rainbow token set ships but the screen uses only neutrals + blue-500 focus + a few event avatars. Alpha-ink hairlines (zinc-950/5 cell rule, zinc-950/10 header rule, zinc-950/2.5 row hover) normalized to rgba over #09090b. Heading is text-2xl (24px) desktop, 24px mobile; body dominant at text-sm (14px). IntersectionObserver with ~140 targets is link prefetch, not choreography — excluded from motion. No prefers-reduced-motion rule ships, but the screen has no transforms/autoplay to reduce."
+}
