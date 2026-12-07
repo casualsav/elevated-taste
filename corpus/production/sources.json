@@ -1800,6 +1800,36 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "mui-checkout",
+    "url": "https://mui.com/material-ui/getting-started/templates/checkout/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-07",
+    "award_type": "Template (live demo)",
+    "score": null,
+    "tags": [
+      "checkout",
+      "ecommerce",
+      "forms",
+      "wizard",
+      "stepper",
+      "saas",
+      "b2b"
+    ],
+    "when_to_use": [
+      "checkout",
+      "forms",
+      "onboarding"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": "https://mui.com/material-ui/getting-started/templates/",
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "mui-crud",
     "url": "https://mui.com/material-ui/getting-started/templates/crud-dashboard/",
     "source": "manual",
@@ -1861,6 +1891,35 @@
       "soft"
     ],
     "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "mui-sign-up",
+    "url": "https://mui.com/material-ui/getting-started/templates/sign-up/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-07",
+    "award_type": "Template (live demo)",
+    "score": null,
+    "tags": [
+      "auth",
+      "forms",
+      "saas",
+      "b2b",
+      "dark",
+      "onboarding"
+    ],
+    "when_to_use": [
+      "auth",
+      "onboarding",
+      "forms"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": "https://mui.com/material-ui/getting-started/templates/",
     "robots_ok": true,
     "license_note": "private reference; not redistributed"
   },
