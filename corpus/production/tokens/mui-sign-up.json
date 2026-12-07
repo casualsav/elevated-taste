@@ -1,0 +1,56 @@
+{
+  "color": {
+    "bg": "#ffffff",
+    "surface": "#ffffff",
+    "ground": "radial-gradient(#f0f7ff, #ffffff)",
+    "fg": "#0b0e14",
+    "muted": "#47536b",
+    "placeholder": "rgba(0,0,0,0.54)",
+    "border": "#d9dee2",
+    "border-strong": "#c2c9d6",
+    "accent": "#027af2",
+    "roles": {
+      "link": "#0073e6",
+      "focus-ring": "rgba(2,122,242,0.5)",
+      "field-fill": "rgba(232,235,237,0.1)",
+      "provider-fill": "rgba(245,246,250,0.3)",
+      "cta-fill": "#05070a",
+      "cta-gradient": "linear-gradient(#333c4d, #0b0e14)",
+      "cta-fg": "#ffffff"
+    },
+    "dark": {
+      "bg": "#05070a",
+      "ground": "radial-gradient(rgba(0,41,82,0.5), #090b11)",
+      "surface": "rgba(29,33,38,0.2)",
+      "fg": "#ffffff",
+      "muted": "rgba(255,255,255,0.7)",
+      "accent": "#3399ff",
+      "border": "rgba(51,60,77,0.6)"
+    }
+  },
+  "type": {
+    "families": ["Inter", "IBM Plex Sans"],
+    "scale": ["0.75rem", "0.875rem", "1rem", "1.125rem", "2.15rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.1, 1.5, 1.75]
+  },
+  "space": { "base": "8px", "scale": ["5px", "8px", "12px", "16px", "32px"] },
+  "radius": ["8px", "10px", "12px", "50%"],
+  "shadow": [
+    "rgba(9,11,17,0.05) 0px 5px 15px 0px, rgba(19,23,32,0.05) 0px 15px 35px -5px",
+    "rgb(255,255,255) 0px 1px 0px 0px inset, rgba(223,226,231,0.4) 0px -1px 0px 0px inset, rgba(223,226,231,0.5) 0px 1px 2px 0px",
+    "rgb(71,83,107) 0px 1px 0px 0px inset, rgb(0,0,0) 0px -1px 0px 1px inset"
+  ],
+  "motion": {
+    "durations": ["120ms", "150ms", "225ms", "300ms"],
+    "easings": ["cubic-bezier(0.4, 0, 0.2, 1)", "ease-in"],
+    "triggers": ["hover", "load"],
+    "techniques": ["beveled-control-press", "reserved-accent-focus-ring", "hover-tint", "fixed-fade-in-notice"],
+    "scroll_effects": [
+      { "name": "cookie-notice-fade-in", "property": "opacity", "trigger": "in-view", "safety": "production-safe" }
+    ],
+    "stack": ["CSS transitions", "CSS @keyframes (in-right)", "Emotion/MUI theme tokens"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Applied 'Custom Theme' uses Inter + --template-* tokens; IBM Plex Sans is the surrounding docs chrome, not the card. Light ground is a radial blue→white; dark mode swaps to a near-black radial via data-mui-color-scheme. CTA is a near-black gradient, NOT the brand blue — accent reserved for links/focus. Inputs/secondary buttons use inset bevel shadows rather than drop shadows; the card uses one soft two-layer shadow. h1 ≈34px (2.15rem). No grid — pure flex center-stack. Shadow/inset values kept as literal rgba since they are signature bevels, not house tokens."
+}
