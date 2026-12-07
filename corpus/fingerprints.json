@@ -19,6 +19,10 @@
     "dhash": "4045d28214e124e94f1147cd6dcb674fc74c81ca00ff52a511d615b620b810c4",
     "checked": "2026-12-05"
   },
+  "production/mui-checkout": {
+    "dhash": "800e00000120865082409640968096409620924094c066420249031e00d80058",
+    "checked": "2026-12-07"
+  },
   "production/mui-crud": {
     "dhash": "a01e98012003240b180436a852231aa3128b0540000000120019001e10181018",
     "checked": "2026-11-30"
@@ -26,6 +30,10 @@
   "production/mui-dashboard": {
     "dhash": "880ea016222a2ecc26cc122c25e3a04180d3012c07243f22392080de96583278",
     "checked": "2026-11-30"
+  },
+  "production/mui-sign-up": {
+    "dhash": "900e5800e0205420d420b120b420d420d060b720b690db024b39e33e5a18ac58",
+    "checked": "2026-12-07"
   },
   "production/shadcn-dashboard": {
     "dhash": "9093926c3364119210111b1c5b1c1c2a3118198d198d190c192c198c188c1268",
