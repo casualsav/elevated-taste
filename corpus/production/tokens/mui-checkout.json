@@ -1,0 +1,57 @@
+{
+  "color": {
+    "bg": "#fcfcfc",
+    "surface": "#f5f6fa",
+    "fg": "#0b0e14",
+    "muted": "#47536b",
+    "accent": "#027af2",
+    "roles": {
+      "accent-dark": "#0059b3",
+      "accent-light": "#99ccff",
+      "accent-fg": "#e5f2ff",
+      "input-bg": "rgba(232,235,237,0.1)",
+      "input-border": "#d9dee2",
+      "input-border-hover": "#cad0d8",
+      "divider": "rgba(194,201,214,0.4)",
+      "cta-gradient": "linear-gradient(#333c4d, #0b0e14)",
+      "step-active": "#027af2",
+      "step-idle": "rgba(194,201,214,0.8)",
+      "success": "#52bc52",
+      "warning": "#c2940a",
+      "danger": "#e5484d"
+    },
+    "dark": {
+      "bg": "#05070a",
+      "surface": "#0c1017",
+      "fg": "#ffffff",
+      "muted": "#94a0b8",
+      "accent": "#4da6ff"
+    }
+  },
+  "type": {
+    "families": ["Inter", "IBM Plex Sans"],
+    "scale": ["0.75rem", "0.875rem", "1.125rem", "1.25rem", "1.5rem", "1.875rem", "2.25rem", "3rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.2, 1.5, 1.75]
+  },
+  "space": {
+    "base": "8px",
+    "scale": ["2px", "4px", "8px", "10px", "12px", "16px", "24px", "32px", "40px", "64px", "80px", "128px"]
+  },
+  "radius": ["8px", "12px", "99px", "50%"],
+  "shadow": [
+    "rgb(255,255,255) 0 1px 0 0 inset, rgba(223,226,231,0.4) 0 -1px 0 0 inset, rgba(223,226,231,0.5) 0 1px 2px 0",
+    "rgba(51,153,255,0.5) 0 1px 0 0 inset, rgba(0,77,153,0.4) 0 -1px 0 1px inset, rgba(9,11,11,0.1) 0 2px 4px 0",
+    "0 3px 1px -2px rgba(0,0,0,0.2), 0 2px 2px 0 rgba(0,0,0,0.14), 0 1px 5px 0 rgba(0,0,0,0.12)"
+  ],
+  "motion": {
+    "durations": ["120ms", "150ms", "225ms", "300ms"],
+    "easings": ["cubic-bezier(0.4, 0, 0.2, 1)", "ease-in"],
+    "triggers": ["hover", "load"],
+    "techniques": ["hover-tint", "focus-ring", "inset-bevel-affordance", "disclosure-toggle", "dialog-slide-in"],
+    "scroll_effects": [],
+    "stack": ["CSS transitions", "CSS @keyframes (in-right)", "Material UI (React)"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Palette/type read from the checkout template's own `--template-*` custom properties (distinct from the MUI docs-site chrome), corroborated by the screenshots. Light hex are sRGB conversions of the source HSL (bg hsl(0 0% 99%); surface/paper hsl(220 35% 97%); fg hsl(220 30% 6%); muted hsl(220 20% 35%); accent hsl(210 98% 48%)). Dark axis from craft.theme.dark (channel-token flip). Spacing scale is 8px-derived; 80/128px are the order-rail's generous outer padding. The lone `pin (fixed)` scroll-effect is the cookie dialog overlay (representation noise), not a page technique; no real scroll choreography. reduced-motion NOT respected in the applied build."
+}
