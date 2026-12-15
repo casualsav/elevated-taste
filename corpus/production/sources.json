@@ -457,6 +457,34 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "catalyst-settings",
+    "url": "https://catalyst-demo.tailwindui.com/settings",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-15",
+    "award_type": null,
+    "score": null,
+    "tags": [
+      "saas",
+      "b2b",
+      "dashboard",
+      "monochrome",
+      "tailwind"
+    ],
+    "when_to_use": [
+      "settings",
+      "forms",
+      "dashboard"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "catalyst",
     "url": "https://catalyst-demo.tailwindui.com",
     "source": "manual",
@@ -1564,6 +1592,38 @@
       "editorial"
     ],
     "gallery_url": "https://land-book.com/websites/100969-lightspark-the-api-for-money-accounts-payments-cards",
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "lightsprint",
+    "url": "https://lightsprint.ai",
+    "source": "landbook",
+    "corpus": "production",
+    "captured": "2026-12-15",
+    "award_type": "Gallery",
+    "score": null,
+    "tags": [
+      "ai",
+      "saas",
+      "b2b",
+      "dark",
+      "developer-tools",
+      "agents",
+      "grain"
+    ],
+    "when_to_use": [
+      "landing",
+      "product-marketing",
+      "feature-section",
+      "hero",
+      "interactive-showcase"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": "https://land-book.com/websites/104664-lightsprint-software-factory-for-product-teams",
     "robots_ok": true,
     "license_note": "private reference; not redistributed"
   },
@@ -2912,6 +2972,37 @@
       "soft"
     ],
     "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "surbee",
+    "url": "https://www.surbee.dev",
+    "source": "landbook",
+    "corpus": "production",
+    "captured": "2026-12-15",
+    "award_type": "Gallery",
+    "score": null,
+    "tags": [
+      "ai",
+      "saas",
+      "b2b",
+      "research",
+      "data-quality",
+      "monochrome",
+      "editorial"
+    ],
+    "when_to_use": [
+      "landing",
+      "product-marketing",
+      "feature-section",
+      "interactive-showcase"
+    ],
+    "directions": [
+      "minimalist",
+      "editorial"
+    ],
+    "gallery_url": "https://land-book.com/websites/104778-surbee-frontier-ai-quality-layer-for-survey-data",
     "robots_ok": true,
     "license_note": "private reference; not redistributed"
   },
