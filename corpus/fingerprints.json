@@ -11,9 +11,17 @@
     "dhash": "240605620d63856305628d630d630d630d628d630d630d630d630d630d630563",
     "checked": "2026-11-30"
   },
+  "production/catalyst-settings": {
+    "dhash": "1a011841184108019901800518414c4118495a45005800481a649a61000c004c",
+    "checked": "2026-12-15"
+  },
   "production/clerk": {
     "dhash": "996ce400e01c60cccf0147001473369316820d48296b0797c1e010f1217f300f",
     "checked": "2026-12-05"
+  },
+  "production/lightsprint": {
+    "dhash": "060088e151f0884a349737133c0330331533c008102390019001900100009001",
+    "checked": "2026-12-15"
   },
   "production/linear": {
     "dhash": "4045d28214e124e94f1147cd6dcb674fc74c81ca00ff52a511d615b620b810c4",
@@ -42,5 +50,9 @@
   "production/shadcn-login": {
     "dhash": "00000800078059801980018036900190b650bcc0018019900d800c0400200000",
     "checked": "2026-11-25"
+  },
+  "production/surbee": {
+    "dhash": "00001aa05d400e40f618c658c258de58de50f832803266089792806081008000",
+    "checked": "2026-12-15"
   }
 }
