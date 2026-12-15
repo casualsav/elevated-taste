@@ -1,0 +1,71 @@
+{
+  "color": {
+    "bg": "#1c1c1b",
+    "surface": "#202022",
+    "surface-2": "#292929",
+    "fg": "#f4f4f4",
+    "muted": "#b9b8b6",
+    "subtle": "#7c7c7c",
+    "border": "#303030",
+    "accent": "#ff5619",
+    "roles": {
+      "fg-primary": "#d8d7d7",
+      "fg-bright": "#f4f4f4",
+      "accent-hover": "#ff7847",
+      "accent-link": "#c94508",
+      "stroke": "#2b2b2c",
+      "hairline": "#272727",
+      "glass": "#f7f6f612",
+      "surface-accent": "#fb773a2e",
+      "success": "#9cf087",
+      "danger": "#f59366",
+      "purple": "#9d4dff",
+      "blue": "#8dc1eb"
+    }
+  },
+  "type": {
+    "families": ["Suisse Int'l", "Inter", "Doto"],
+    "scale": ["0.75rem", "0.875rem", "0.9375rem", "1rem", "1.0625rem", "1.5rem", "2.625rem", "3rem"],
+    "weights": [400, 500, 700],
+    "leading": [1.04, 1.1, 1.2, 1.5, 1.6],
+    "tracking": { "display": "-1.2px", "h2": "-1.05px", "h3": "-0.8px", "body": "0" }
+  },
+  "space": {
+    "base": "0.25rem",
+    "scale": ["4px", "6px", "8px", "12px", "16px", "20px", "24px", "32px", "40px", "60px", "80px", "180px"]
+  },
+  "radius": ["2px", "8px", "12px", "14px", "16px", "24px", "9999px"],
+  "shadow": [
+    "0 1px 2px rgba(79,79,79,0.08), 0 2px 4px rgba(79,79,79,0.08), 0 8px 16px rgba(79,79,79,0.05)",
+    "0 22px 3px rgba(240,90,20,0.01), 0 8px 2.5px rgba(240,90,20,0.16), 0 1px 1px rgba(240,90,20,0.32)",
+    "0 25px 20px rgba(0,0,0,0.05), 0 7.5px 6px rgba(0,0,0,0.04), 0 1.7px 1.3px rgba(0,0,0,0.03)"
+  ],
+  "motion": {
+    "durations": ["150ms", "250ms", "300ms", "420ms"],
+    "easings": [
+      "cubic-bezier(0.4, 0, 0.2, 1)",
+      "cubic-bezier(0.32, 0.06, 0.4, 0.9)",
+      "cubic-bezier(0.22, 1, 0.36, 1)",
+      "cubic-bezier(0.22, 1.1, 0.36, 1)"
+    ],
+    "triggers": ["scroll-progress", "in-view", "hover", "load"],
+    "techniques": [
+      "sticky-pin-scrollytelling",
+      "stepper-bound-demo-swap",
+      "in-view-fade-rise",
+      "index-staggered-children",
+      "panel-stagger-rise",
+      "logo-marquee"
+    ],
+    "scroll_effects": [
+      { "name": "stepper-active-advance", "property": "color", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "demo-panel-crossfade", "property": "opacity", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "in-view-fade-rise", "property": "opacity", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "panel-stagger-rise", "property": "transform", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "loader-spin", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" }
+    ],
+    "stack": ["IntersectionObserver", "CSS transitions", "CSS @keyframes", "Astro view-transitions"],
+    "reduced_motion": "respected"
+  },
+  "notes": "Captured in the site's dark theme (the resting appearance in both screenshots); it also ships a light theme via a header toggle (light ground ~#f5f3f0, same orange accent) — not represented here to avoid inventing a palette. Normalized away the large ploy-* / tw-* generated scale and per-mock shadow variables. `glass`/`surface-accent` are low-alpha overlays (shown as 8-digit hex). Shadows simplified from 5-layer drop-shadow stacks. Type scale rounds the raw px (48/42px headings → rem). Hierarchy is scale+tracking at weight 400, not bold."
+}
