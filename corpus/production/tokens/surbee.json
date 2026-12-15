@@ -1,0 +1,57 @@
+{
+  "color": {
+    "bg": "#fafafa",
+    "surface": "#ffffff",
+    "surface-2": "#f5f5f5",
+    "fg": "#272626",
+    "muted": "rgba(39,38,38,0.62)",
+    "subtle": "rgba(39,38,38,0.40)",
+    "border": "#ebebeb",
+    "accent": "#272626",
+    "roles": {
+      "cta": "#0a0a0a",
+      "hairline-strong": "#dedede",
+      "data-blue": "#3a8df5",
+      "tag-blue-bg": "#e3effd",
+      "tag-blue-fg": "#2a6fc4",
+      "tag-green-bg": "#e1f3e7",
+      "tag-green-fg": "#2f6b3e",
+      "tag-purple-bg": "#ece5fb",
+      "tag-purple-fg": "#5b3a99",
+      "signal-orange": "#fe805c",
+      "signal-orange-deep": "#e0652d"
+    }
+  },
+  "type": {
+    "families": ["Surbee Sans (custom grotesk display)", "Figtree", "Geist Mono"],
+    "scale": ["0.6875rem", "0.8125rem", "0.9375rem", "1rem", "1.125rem", "1.375rem", "1.5rem", "1.625rem", "2.5rem", "4.25rem"],
+    "weights": [400, 500],
+    "leading": [1.05, 1.2, 1.5],
+    "tracking": { "display-68px": "-1.7px", "head-40px": "-1px", "title-22px": "-0.4px", "body": "0" }
+  },
+  "space": {
+    "base": "4px",
+    "scale": ["4px", "6px", "8px", "16px", "24px", "32px", "48px", "72px", "100px", "130px"]
+  },
+  "radius": ["4px", "6px", "8px", "12px", "16px", "999px"],
+  "shadow": [
+    "inset 0 0 0 1px rgba(0,0,0,0.08)",
+    "0 1px 2px rgba(39,38,38,0.05), 0 18px 40px -16px rgba(39,38,38,0.28)"
+  ],
+  "motion": {
+    "durations": ["140ms", "150ms", "200ms", "250ms", "400ms", "500ms", "700ms", "900ms"],
+    "easings": ["cubic-bezier(0.22, 1, 0.36, 1)", "ease-out", "ease"],
+    "triggers": ["scroll-progress", "in-view", "hover", "load"],
+    "techniques": ["sticky-stacked-card-reveal", "inview-two-tone-text-reveal", "in-view-fade-rise", "editorial-collage-parallax", "glass-nav-chips"],
+    "scroll_effects": [
+      { "name": "sticky-stacked-card-reveal", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "card-scale-fade-in", "property": "transform", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "two-tone-word-fade", "property": "opacity", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "collage-parallax", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "nav-chip-hover-fill", "property": "background", "trigger": "hover", "safety": "production-safe" }
+    ],
+    "stack": ["IntersectionObserver", "requestAnimationFrame (custom, no library)", "CSS @keyframes", "backdrop-filter"],
+    "reduced_motion": "respected"
+  },
+  "notes": "Single ink (#272626) expressed at 100/62/40% opacity for text rank; normalized to muted/subtle. 'Surbee Serif' font-face loads but the landing display face is a weight-400 grotesk sans. Saturated hues occur ONLY inside product-demo data (category chips + orange flag), kept in roles. Dark axis OMITTED: craft.theme.supportsDark probed true but the dark screenshot renders the same light page — site does not re-theme. Section rhythm (~100-130px) is far larger than the 4px control base; scale lists the real section steps."
+}
