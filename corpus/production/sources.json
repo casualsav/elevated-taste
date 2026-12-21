@@ -361,6 +361,39 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "belliwelli",
+    "url": "https://belliwelli.com",
+    "source": "landbook",
+    "corpus": "production",
+    "captured": "2026-12-21",
+    "award_type": "Gallery",
+    "score": null,
+    "tags": [
+      "ecommerce",
+      "cpg",
+      "wellness",
+      "dtc",
+      "pink",
+      "playful",
+      "monochrome",
+      "brand"
+    ],
+    "when_to_use": [
+      "ecommerce",
+      "landing",
+      "hero",
+      "product-marketing",
+      "feature-section"
+    ],
+    "directions": [
+      "expressive",
+      "editorial"
+    ],
+    "gallery_url": "https://land-book.com/websites/101153-belliwelli",
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "cal",
     "url": "https://cal.com",
     "source": "editorial-pick",
@@ -777,6 +810,39 @@
       "soft"
     ],
     "gallery_url": "https://land-book.com/websites/98068-decimals-hire-vetted-designers",
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "deepgram",
+    "url": "https://deepgram.com",
+    "source": "landbook",
+    "corpus": "production",
+    "captured": "2026-12-21",
+    "award_type": "Gallery",
+    "score": null,
+    "tags": [
+      "ai",
+      "voice",
+      "developer-tools",
+      "b2b",
+      "saas",
+      "collage",
+      "halftone",
+      "warm"
+    ],
+    "when_to_use": [
+      "landing",
+      "product-marketing",
+      "hero",
+      "feature-section",
+      "pricing"
+    ],
+    "directions": [
+      "editorial",
+      "expressive"
+    ],
+    "gallery_url": "https://land-book.com/websites/105290-enterprise-voice-ai-stt-tts-and-agent-apis-deepgram",
     "robots_ok": true,
     "license_note": "private reference; not redistributed"
   },
@@ -3463,6 +3529,39 @@
       "minimalist"
     ],
     "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "zenarate",
+    "url": "https://www.zenarate.com",
+    "source": "landbook",
+    "corpus": "production",
+    "captured": "2026-12-21",
+    "award_type": "Gallery",
+    "score": null,
+    "tags": [
+      "b2b",
+      "saas",
+      "ai",
+      "enterprise",
+      "cx",
+      "editorial",
+      "light",
+      "warm"
+    ],
+    "when_to_use": [
+      "landing",
+      "product-marketing",
+      "feature-section",
+      "hero",
+      "interactive-showcase"
+    ],
+    "directions": [
+      "editorial",
+      "soft"
+    ],
+    "gallery_url": "https://land-book.com/websites/105304-zenarate",
     "robots_ok": true,
     "license_note": "private reference; not redistributed"
   }
