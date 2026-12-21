@@ -561,6 +561,99 @@
       "added_by": "human",
       "added_at": "2026-07-09",
       "license_note": "private reference; not redistributed"
+    },
+    {
+      "slug": "stripe-docs",
+      "url": "https://docs.stripe.com/payments/accept-a-payment",
+      "title": "Stripe Docs: Accept a payment (three-column guide, tabs, on-page TOC)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "docs",
+      "tags": [
+        "docs",
+        "developer-tools",
+        "fintech",
+        "light"
+      ],
+      "when_to_use": [
+        "docs",
+        "navigation"
+      ]
+    },
+    {
+      "slug": "tailwind-docs",
+      "url": "https://tailwindcss.com/docs/installation/using-vite",
+      "title": "Tailwind CSS docs: Installation (numbered steps beside code panels)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "docs",
+      "tags": [
+        "docs",
+        "developer-tools",
+        "open-source",
+        "light"
+      ],
+      "when_to_use": [
+        "docs",
+        "navigation"
+      ]
+    },
+    {
+      "slug": "excalidraw",
+      "url": "https://excalidraw.com",
+      "title": "Excalidraw blank canvas (welcome screen with hand-drawn hints)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "app",
+      "tags": [
+        "app-ui",
+        "canvas",
+        "open-source",
+        "light"
+      ],
+      "when_to_use": [
+        "empty-state",
+        "onboarding"
+      ]
+    },
+    {
+      "slug": "grafana-new-dashboard",
+      "url": "https://play.grafana.org/dashboard/new",
+      "title": "Grafana Play: new empty dashboard (add-visualization prompt)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "app",
+      "tags": [
+        "app-ui",
+        "app-shell",
+        "dashboard",
+        "open-source",
+        "dark"
+      ],
+      "when_to_use": [
+        "empty-state",
+        "dashboard"
+      ]
     }
   ],
   "expressive": []
