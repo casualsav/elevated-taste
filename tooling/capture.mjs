@@ -236,7 +236,14 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
-    for (const t of targets) await captureOne(browser, t, args);
+    for (const t of targets) {
+      // captureOne returns null only on a robots.txt refusal. For a single --url (evolve's
+      // call) exit non-zero with the reason last, so the run logs it instead of "outputs missing".
+      if (!(await captureOne(browser, t, args)) && args.url) {
+        console.error(`robots.txt disallows ${t.url} for this crawler — drop it from the queue`);
+        process.exitCode = 2;
+      }
+    }
   } finally {
     await browser.close();
   }

@@ -418,30 +418,6 @@
       "license_note": "private reference; not redistributed"
     },
     {
-      "slug": "june",
-      "url": "https://www.june.so",
-      "title": "June (product analytics dashboard)",
-      "source": "manual",
-      "tags": [
-        "saas",
-        "analytics",
-        "dashboard",
-        "b2b"
-      ],
-      "when_to_use": [
-        "dashboard",
-        "empty-state",
-        "product-marketing"
-      ],
-      "directions": [
-        "minimalist",
-        "soft"
-      ],
-      "added_by": "human",
-      "added_at": "2026-07-09",
-      "license_note": "private reference; not redistributed"
-    },
-    {
       "slug": "plaid",
       "url": "https://plaid.com",
       "title": "Plaid (fintech data platform)",
