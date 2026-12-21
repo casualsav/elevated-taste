@@ -1,0 +1,50 @@
+{
+  "color": {
+    "bg": "#f6f6f4",
+    "surface": "#f2f1ee",
+    "fg": "#202121",
+    "muted": "#8b8b8b",
+    "accent": "#fde173",
+    "roles": {
+      "paper": "#ffffff",
+      "ink-charcoal": "#454545",
+      "hairline": "rgba(208,208,206,0.2)",
+      "alloy": "#d0d0ce",
+      "signal-yellow": "#fde173",
+      "product-blue": "#677fa8",
+      "product-green": "#6d7f5e",
+      "product-oxblood": "#6d3139",
+      "product-sienna": "#973f1f",
+      "product-sage": "#acbcbb",
+      "product-opal": "#e4f1f0"
+    }
+  },
+  "type": {
+    "families": ["Recital (variable serif — display, upright + italic)", "Manrope (grotesk — body/UI)", "Suisse-style mono (eyebrows/labels)"],
+    "scale": ["0.625rem", "1rem", "1.25rem", "2rem", "2.5rem", "3rem", "4rem"],
+    "weights": [400, 500],
+    "leading": [1.14, 1.2, 1.44, 1.5]
+  },
+  "space": {
+    "base": "8px",
+    "scale": ["4px", "8px", "16px", "20px", "24px", "32px", "64px", "80px", "120px", "180px"]
+  },
+  "radius": ["8px", "12px", "16px", "20px", "80px", "200px"],
+  "shadow": ["0 0 10px rgba(0,0,0,0.05)", "0 8px 28px rgba(0,0,0,0.28)"],
+  "motion": {
+    "durations": ["200ms", "300ms", "500ms", "600ms", "1400ms"],
+    "easings": ["cubic-bezier(0.25,0.1,0.25,1)", "cubic-bezier(0.625,0.05,0,1)", "cubic-bezier(0.16,1,0.3,1)", "ease"],
+    "triggers": ["scroll-progress", "in-view", "hover", "load"],
+    "techniques": ["sticky-pin-scrollytelling", "scroll-progress-rotate", "in-view-fade-rise", "pinned-video-reveal", "typed-custom-property-gradient"],
+    "scroll_effects": [
+      { "name": "active-step-ink", "property": "color", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "product-accent-crossfade", "property": "background", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "orbiting-logo-ring", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "fade-rise-reveal", "property": "opacity", "trigger": "in-view", "safety": "production-safe" },
+      { "name": "closing-cta-color-to-white", "property": "color", "trigger": "scroll-progress", "safety": "production-safe" }
+    ],
+    "stack": ["GSAP ScrollTrigger", "Lenis", "IntersectionObserver", "Swiper", "Webflow IX2", "CSS @property"],
+    "reduced_motion": "respected"
+  },
+  "notes": "Beige-ground editorial system. 'accent' is the single brand signal yellow; the muted 'product-*' hues in roles appear ONLY as per-product mockup backdrops, not UI chrome — kept out of the top-level accent on purpose. Type families named generically: site ships Recital Variable/Upright + Manrope + a Suisse mono; scale rounded from observed 10/16/20/32/40/48/64px. 80px/200px radii are pill buttons/large chips. Durations/easings from the GSAP/transition census; dark palette omitted (site does not re-theme)."
+}
