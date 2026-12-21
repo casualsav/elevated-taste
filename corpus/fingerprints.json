@@ -3,6 +3,10 @@
     "dhash": "12d452f118e500c00a096000e0968194118000e038d05cc01a206cc041804188",
     "checked": "2026-12-05"
   },
+  "production/belliwelli": {
+    "dhash": "120974841cce29672dc25c929ec22585c1ada1ad958c48f634fe3ca638864648",
+    "checked": "2026-12-21"
+  },
   "production/catalyst": {
     "dhash": "10013006064e2649864c940105630d620d620563056305620d630d6385630563",
     "checked": "2026-11-25"
@@ -18,6 +22,10 @@
   "production/clerk": {
     "dhash": "996ce400e01c60cccf0147001473369316820d48296b0797c1e010f1217f300f",
     "checked": "2026-12-05"
+  },
+  "production/deepgram": {
+    "dhash": "68736699669983bc1df4d891d88701e0b5d839d807b02684b6963190c594c1a4",
+    "checked": "2026-12-21"
   },
   "production/lightsprint": {
     "dhash": "060088e151f0884a349737133c0330331533c008102390019001900100009001",
@@ -54,5 +62,9 @@
   "production/surbee": {
     "dhash": "00001aa05d400e40f618c658c258de58de50f832803266089792806081008000",
     "checked": "2026-12-15"
+  },
+  "production/zenarate": {
+    "dhash": "479d080626cc6699f06719f08598f1ec20002d494b0d6f292d4b130200000c40",
+    "checked": "2026-12-21"
   }
 }
