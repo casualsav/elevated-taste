@@ -125,11 +125,11 @@ function hardConstraintLines(rows) {
   const lines = [];
   const banned = [...new Set(rows.slice(-6).flatMap(donorSlugs))];
   if (banned.length) {
-    lines.push(`• BANNED donors for this build (hard rule): ${banned.join(', ')} — choose different donors; the corpus has >100 exemplars.`);
+    lines.push(`• BANNED donors for this build (hard rule): ${banned.join(', ')} — choose different donors, except one the build sheet itself lists as back from the ban (few real screens exist for some app jobs).`);
   }
   const archetypes = [...new Set(rows.slice(-5).map((r) => r.layout).filter(Boolean))];
   if (archetypes.length) {
-    lines.push(`• Recently used layout archetypes (hard rule) — pick a different one: ${archetypes.join(', ')}. split-hero is only eligible if it does not appear in this list.`);
+    lines.push(`• Recently used layout archetypes (hard rule) — pick a different one, unless this is an app screen whose job needs it (settings and dashboards live in an app-shell): ${archetypes.join(', ')}. split-hero is only eligible if it does not appear in this list.`);
   }
   return lines;
 }
