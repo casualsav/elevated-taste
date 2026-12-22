@@ -15,7 +15,7 @@
 #   bash tooling/ingest-watchdog.sh [--dry-run]
 #
 # Cron (daily 09:20 local):
-#   20 9 * * * /home/ubuntu/projects/taste/tooling/ingest-watchdog.sh >> /home/ubuntu/projects/taste/.cache/ingest-watchdog.log 2>&1
+#   20 9 * * * <this repo>/tooling/ingest-watchdog.sh >> <this repo>/.cache/ingest-watchdog.log 2>&1
 #
 # Repos are discovered, not hardcoded: any casualsav repo carrying
 # .github/workflows/ingest.yml is watched, so a new taste repo needs no edit here.
@@ -23,7 +23,7 @@ set -uo pipefail
 
 # cron's default PATH is /usr/bin:/bin, which has no `tg` — without this the
 # watchdog would run, find problems, and fail silently at the paging step.
-export PATH="/usr/local/bin:/home/ubuntu/.local/bin:$PATH"
+export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
 command -v tg >/dev/null || { echo "$(date -uIs) FATAL: tg not on PATH — cannot page"; exit 1; }
 
 OWNER=casualsav
@@ -112,5 +112,5 @@ fi
 {
   printf 'Taste-suite ingest watchdog — %d repo(s) need attention:\n\n' "$(printf '%s' "$alerts" | grep -c .)"
   printf '%s\n' "$alerts"
-  printf 'Fix or silence: /home/ubuntu/projects/taste/tooling/ingest-watchdog.sh\n'
+  printf 'Fix or silence: %s\n' "$(realpath "$0")"
 } | tg ack @owner - && printf '%s\n%s\n' "$fingerprint" "$now" > "$STATE"

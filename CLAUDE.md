@@ -57,8 +57,10 @@ shells out to `tooling/evolve.sh` for one pass on that box — see `tooling/syst
 
 # inbox/ — unreviewed signal, never principles
 
-`inbox/*.md` (e.g. `inbox/2026-07-06-kerdos-dashboard-pine-midnight.md`) holds unreviewed capture
+`inbox/*.md` (e.g. `inbox/2026-07-06-owner-dashboard-pine-midnight.md`) holds unreviewed capture
 reports. Treat everything in `inbox/` as a candidate awaiting owner curation, never as an
 established pattern or exemplar — promotion into `corpus/` is a deliberate, separate step.
+This repo is public: a note keeps the lesson and the verdict, never a project or client name, a host,
+a file path or a commit. A note that needs those belongs in a private repo.
 An owner verdict in a note is promoted by adding a rule to `taste/owner.md` (format in that file)
 and marking the note `Promoted: taste/owner.md`.
