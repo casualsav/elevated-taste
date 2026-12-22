@@ -1,11 +1,12 @@
 // The write hook and the Stop-gate as an installed plugin runs them: in somebody else's git
-// project, over stdin, one process per event.
+// project, over stdin, one process per event. Tool results have the shape Claude Code sends.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { tasteRepo } from '../../.claude/hooks/lib/taste-repo.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const LEGACY = '.old { color: #ffffff; padding: 16px; border-left: 4px solid #e11d48; }\n';
@@ -31,11 +32,9 @@ function project(files, { commit = true } = {}) {
       const file_path = join(dir, f);
       const old = existsSync(file_path) ? readFileSync(file_path, 'utf8') : null;
       put(f, text);
-      const input = tool_name === 'Write'
-        ? { tool_input: { file_path, content: text }, tool_response: { type: old === null ? 'create' : 'update', originalFile: old } }
-        : { tool_input: { file_path, old_string: old, new_string: text }, tool_response: { originalFile: null } };
-      return hook('post-write-lint.mjs', { tool_name, ...input })?.hookSpecificOutput.additionalContext ?? '';
+      return this.wrote(tool_name, file_path, { originalFile: old, structuredPatch: [] });
     },
+    wrote: (tool_name, file_path, tool_response) => hook('post-write-lint.mjs', { tool_name, tool_input: { file_path }, tool_response })?.hookSpecificOutput.additionalContext ?? '',
     stop: () => hook('stop-gate.mjs', {})?.reason ?? '',
   };
 }
@@ -60,6 +59,31 @@ test('an error the session adds is blocked, even after it commits', () => {
 test('findings that were in the file but never committed are not the session\'s either', () => {
   const p = project({ 'readme.md': 'x' });
   p.put('src/a.css', LEGACY);
+  p.edit('src/a.css', `${LEGACY}.new { display: grid; }\n`);
+  assert.equal(p.stop(), '');
+});
+
+test('an edit whose result omits the original is undone from its patch', () => {
+  const rule = (n, value) => `.r${n} { border-left: ${value}; }`;
+  const was = [rule(1, 'var(--rule)'), '.gone { padding: 16px; }', '.mid { display: grid; }', rule(2, 'var(--rule)'), ''];
+  const now = [rule(1, '6px solid #e11d48'), '.mid { display: grid; }', rule(2, '6px solid #e11d48'), ''];
+  const p = project({ 'src/a.css': was.join('\n') });
+  p.put('src/a.css', now.join('\n'));
+  p.wrote('Edit', join(p.dir, 'src/a.css'), {
+    originalFile: null,
+    structuredPatch: [
+      { oldStart: 1, oldLines: 3, newStart: 1, newLines: 2, lines: [`-${was[0]}`, `-${was[1]}`, `+${now[0]}`, ` ${was[2]}`] },
+      { oldStart: 4, oldLines: 1, newStart: 3, newLines: 1, lines: [`-${was[3]}`, `+${now[2]}`] },
+    ],
+  });
+  const { entries } = JSON.parse(readFileSync(join(p.dir, '.claude/.cache/design-scope.json'), 'utf8'));
+  assert.equal(entries[0].before, was.join('\n'));
+  assert.match(p.stop(), /2 issue/);
+});
+
+test('an entry an older hook left behind does not stand for this session', () => {
+  const p = project({ 'src/a.css': LEGACY });
+  p.put('.claude/.cache/design-scope.json', JSON.stringify({ entries: [{ file: join(p.dir, 'src/a.css'), sid: 's1', ts: Date.now(), edits: 5, base: 'abc' }] }));
   p.edit('src/a.css', `${LEGACY}.new { display: grid; }\n`);
   assert.equal(p.stop(), '');
 });
@@ -108,4 +132,19 @@ test('a whole-file write counts as a build only while it is recent', () => {
   writeFileSync(scope, JSON.stringify({ ...s, blocks: {}, totals: {}, flags: {} }));
   p.edit('b.css', '.b { display: flex; }');
   assert.equal(p.stop(), '');
+});
+
+test('the taste repo runs its own engine, whatever clone a global install points at', () => {
+  const home = mkdtempSync(join(tmpdir(), 'hooks-home-'));
+  const skill = join(home, '.claude', 'skills', 'web-design-taste');
+  mkdirSync(skill, { recursive: true });
+  mkdirSync(join(home, 'clone', 'tooling'), { recursive: true });
+  writeFileSync(join(home, 'clone', 'tooling', 'design-lint.mjs'), '');
+  writeFileSync(join(skill, 'REPO_PATH.txt'), join(home, 'clone'));
+  const was = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    assert.equal(tasteRepo(ROOT).path, ROOT);
+    assert.equal(tasteRepo(home).path, join(home, 'clone'));
+  } finally { process.env.HOME = was; }
 });

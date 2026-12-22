@@ -45,7 +45,7 @@ export const scopePath = (repo) => join(dir(repo), 'design-scope.json');
 function normalize(raw) {
   const s = (raw && typeof raw === 'object') ? raw : {};
   return {
-    entries: Array.isArray(s.entries) ? s.entries.filter((e) => e && typeof e.file === 'string') : [],
+    entries: Array.isArray(s.entries) ? s.entries.filter((e) => e && typeof e.file === 'string' && typeof e.hadUi === 'boolean') : [],
     blocks: (s.blocks && typeof s.blocks === 'object' && !Array.isArray(s.blocks)) ? s.blocks : {},
     totals: (s.totals && typeof s.totals === 'object' && !Array.isArray(s.totals)) ? s.totals : {},
     flags: (s.flags && typeof s.flags === 'object') ? s.flags : {},
@@ -70,13 +70,16 @@ function prune(entries) {
   return entries.filter((e) => typeof e.ts === 'number' && e.ts >= cutoff);
 }
 
-/** A file's text before the tool call that is being reported; null when the call created it. */
-function textBefore(file, { tool_input: input = {}, tool_response: response }) {
-  if (typeof response?.originalFile === 'string') return response.originalFile;
-  const edits = input.edits || [input];
-  if (typeof edits[0]?.old_string !== 'string') return null;
-  // the result omits the original of a larger file: undo the edits on what is there now
-  return edits.reduceRight((text, e) => (e.new_string ? text.replace(e.new_string, () => e.old_string) : text), readFileSync(file, 'utf8'));
+/** A file's text before the tool call that is being reported; null when the call created it. The
+ *  result of an edit to a larger file omits the original: undo its patch on what is there now. */
+function textBefore(file, { tool_response: response }) {
+  if (response?.originalFile) return response.originalFile;
+  if (!response?.structuredPatch?.length) return null;
+  const lines = readFileSync(file, 'utf8').split('\n');
+  for (const hunk of response.structuredPatch.toReversed()) {
+    lines.splice(hunk.newStart - 1, hunk.newLines, ...hunk.lines.filter((l) => /^[ -]/.test(l)).map((l) => l.slice(1)));
+  }
+  return lines.join('\n');
 }
 
 /** Does the project's last commit hold a file with one of these extensions? */

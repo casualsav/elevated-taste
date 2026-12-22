@@ -59,6 +59,9 @@ export function tasteRepo(projectRepo) {
   // Installed as a plugin: the plugin root is a full copy of the taste repo.
   const plugin = pluginRoot();
   if (plugin && hasEngine(plugin)) return { path: plugin, resolved: true, staleMarker: null };
+  // Home: a clone or worktree of the taste repo uses its own engine, never the clone a global
+  // install happens to point at.
+  if (hasEngine(projectRepo)) return { path: projectRepo, resolved: true, staleMarker: null };
   const markers = [
     join(projectRepo, '.claude', 'skills', 'web-design-taste', 'REPO_PATH.txt'),
     join(homedir(), '.claude', 'skills', 'web-design-taste', 'REPO_PATH.txt'),
@@ -71,8 +74,6 @@ export function tasteRepo(projectRepo) {
     if (hasEngine(target)) return { path: target, resolved: true, staleMarker: null };
     if (!staleMarker) staleMarker = target; // marker present but its target is missing the engine
   }
-  // No usable marker. If the project IS the taste repo, we're home and resolved; otherwise
-  // this is an unresolved cross-repo install (engine import will fail downstream).
-  const resolved = hasEngine(projectRepo);
-  return { path: projectRepo, resolved, staleMarker };
+  // No usable marker: an unresolved cross-repo install (engine import will fail downstream).
+  return { path: projectRepo, resolved: false, staleMarker };
 }
