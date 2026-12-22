@@ -1,32 +1,11 @@
 #!/usr/bin/env node
 /**
- * build-sheet.mjs — the DONOR-SELECTION ENGINE. Kills the "same look every build" failure by
- * making layout-archetype + per-layer donor choice a deterministic ENGINE decision instead of
- * a model preference (which defaults to split-hero + whichever 2-3 exemplars it remembers).
+ * Picks a layout archetype and a donor per layer for a brief, so that is not left to a model's habits.
+ * The same brief and history always give the same output; variety comes only from recent-donors.mjs.
  *
- * WHAT IT ENFORCES, AND WHY:
- *  - Deterministic, no randomness: same --brief + same recent-donors history ⇒ byte-identical
- *    output. Variety across builds comes from HISTORY PRESSURE — a hard ban on donors used in
- *    the last 6 builds, a heavy recency penalty on recently-used layout archetypes, split-hero
- *    rationed to at most once per 5 builds — never from a coin flip. A session re-running the
- *    same brief twice must get the same answer; the fifth build in a row must not look like
- *    the first four.
- *  - The job comes first. A brief for a working screen (sign-in, settings, a dashboard) draws
- *    every layer from real app screens, in a layout that job uses; a public page never gets an
- *    app shell. Rotation picks among what fits, it never overrides fit: when the ban would
- *    leave fewer than two fitting donors, the longest-unused ones come back.
- *  - Layout is chosen BEFORE donors, from the archetypes the best-matching exemplars really
- *    use, so the "layout" layer's donor always embodies the chosen archetype.
- *  - Bold-tilt (public pages only): unless the brief/--direction explicitly asks for
- *    quiet/minimalist, at least one donor must carry `brutalist` or `expressive` — counters
- *    the model's quiet-minimal default. An app screen stays calm, and needs no imagery donor.
- *  - Donor ranking reuses tooling/query.mjs's `scoreEntry`/`rankEntries` (imported, not
- *    forked) so "how a donor is scored" stays one rule shared by the human-facing query tool
- *    and this engine.
- *
- *   node tooling/build-sheet.mjs --brief "…" [--corpus production|expressive|both] \
- *     [--direction minimalist] [--when dashboard,pricing] [--tags dark,saas] \
- *     [--out <project-dir>] [--json]
+ * node tooling/build-sheet.mjs --brief "…" [--corpus production|expressive|both] \
+ *   [--direction minimalist] [--when dashboard,pricing] [--tags dark,saas] \
+ *   [--out <project-dir>] [--json]
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -37,8 +16,7 @@ import { readRecent } from './recent-donors.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// when_to_use term -> archetypes it fits. Anything not listed (landing, product-marketing,
-// hero, footer, …) is intentionally an OPEN FIELD — no nudge, let recency/tie-break decide.
+// Terms not listed (landing, hero, footer …) fit any layout.
 const WHEN_LAYOUT_FIT = {
   dashboard: ['app-shell', 'dense-grid'], 'data-table': ['dense-grid', 'app-shell'],
   settings: ['app-shell'], navigation: ['app-shell'], messaging: ['app-shell'],
@@ -54,14 +32,11 @@ const WHEN_LAYOUT_FIT = {
 };
 
 const LAYERS = ['palette', 'type', 'motion', 'layout', 'imagery'];
-// exemplar-preset.mjs token fields a layer maps onto; layout/imagery aren't token fields —
-// layout is fed as --layout-donor, imagery is guidance-only (no token snapshot field exists).
+// Layout is passed as --layout-donor and imagery is guidance only, so neither is a token field.
 const PRESET_FIELD = { palette: 'color', type: 'type', motion: 'motion' };
-// repair-pass order: touch flavor layers (imagery, layout) before structural ones (type,
-// palette) so a forced swap disturbs the strongest-scoring picks least.
+// Flavour layers before structural ones, so a forced swap disturbs the strongest picks least.
 const REPAIR_ORDER = ['imagery', 'layout', 'motion', 'type', 'palette'];
 
-// ── args ─────────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) {
@@ -92,16 +67,13 @@ const indexPath = join(ROOT, 'corpus', 'index.json');
 if (!existsSync(indexPath)) { console.error(`build-sheet.mjs: cannot find ${indexPath} — run npm run index:build`); process.exit(1); }
 const index = JSON.parse(readFileSync(indexPath, 'utf8'));
 
-// ── a. what is being built ───────────────────────────────────────────────────
 const named = [...new Set([...wantWhen, ...inferWhen(briefTokens)])];
 const surface = briefSurface(briefTokens, named);
 const appJob = surface === 'app';
-// App screens and docs show their own content: no imagery donor, no bold tilt.
 const ownContent = appJob || surface === 'docs';
 const askedCorpus = (args.corpus || 'production').toLowerCase();
-// Every real app screen lives in the production corpus.
 const corpus = appJob && askedCorpus === 'expressive' ? 'production' : askedCorpus;
-// Nothing named ("site for a bakery") → a public page, not an alphabetical draw.
+// Nothing named ("site for a bakery") → a public page.
 const jobs = named.length ? named : [corpus === 'expressive' ? 'brand-experience' : 'landing'];
 
 const inCorpus = index.exemplars.filter((e) => corpus === 'both' || e.corpus === corpus);
@@ -110,15 +82,14 @@ const scoreOpts = { corpus: 'both', wantWhen, wantDir, wantTags, briefTokens, in
 const scored = rankEntries(pool, scoreOpts);
 const fits = (r) => jobs.some((w) => has(r.e.when_to_use, w));
 
-// ── b. recent-donors history ─────────────────────────────────────────────────
 const rows = readRecent();
-const lastUse = new Map(); // donor → how recently (higher = more recent), last 6 builds only
+const lastUse = new Map(); // donor → how recently (higher = more recent)
 rows.slice(-6).forEach((r, i) => {
   for (const d of r.donors || []) lastUse.set(String(d).split(':')[0], i);
 });
 const bannedDonors = new Set(lastUse.keys());
-// Two fitting donors is the least a build can lock (the Stop-gate asks for two). An app job has
-// only a handful of real screens, so a few builds in a row can ban them all.
+// The Stop-gate asks for two donors, and an app job has only a handful of real screens, so a few
+// builds in a row can ban them all.
 const reused = [];
 for (const r of scored.filter((x) => fits(x) && lastUse.has(x.e.slug)).sort((x, y) => lastUse.get(x.e.slug) - lastUse.get(y.e.slug))) {
   if (scored.filter((x) => fits(x) && !bannedDonors.has(x.e.slug)).length >= 2) break;
@@ -131,13 +102,11 @@ function lastUsedIndex(archetype) {
   return -1;
 }
 const ranked = scored.filter((r) => !bannedDonors.has(r.e.slug));
-// `ranked` plus everything that scored nothing, for the MUST constraints below: "at least one
-// bold donor" can't be limited to donors that happened to match this brief.
+// "At least one bold donor" must be able to reach donors that did not match this brief.
 const rankedSlugs = new Set(ranked.map((r) => r.e.slug));
 const rankedAll = [...ranked, ...pool.filter((e) => !rankedSlugs.has(e.slug) && !bannedDonors.has(e.slug))
   .sort((a, b) => a.slug.localeCompare(b.slug)).map((e) => ({ e, s: 0, why: ['no match in the brief'] }))];
 
-// ── c. choose the layout archetype FIRST ─────────────────────────────────────
 const EVIDENCE = 12; // how many best-matching exemplars vote on the layout
 function pickArchetype() {
   const fitting = ranked.filter(fits);
@@ -167,8 +136,6 @@ function pickArchetype() {
 }
 const { archetype, why: archetypeWhy } = pickArchetype();
 
-// ── d. pick a donor per layer ────────────────────────────────────────────────
-/** The layout layer must carry the chosen archetype; the others draw on the whole pool. */
 const narrowToLayer = (layer, from) => (layer === 'layout' ? from.filter((r) => has(r.e.layout, archetype)) : from);
 const layerPool = (layer) => narrowToLayer(layer, ranked);
 const layerPoolAll = (layer) => narrowToLayer(layer, rankedAll);
@@ -178,13 +145,13 @@ const eligible = (from, usedCount, excludeSlug) =>
 
 function pickForLayer(layer, usedCount) {
   const from = [...eligible(layerPool(layer), usedCount, null), ...eligible(layerPoolAll(layer), usedCount, null)];
-  // Leave the best match free for palette + type, which belong together, when another carries the layout.
+  // Palette and type belong together, so leave the best match free for them.
   return (layer === 'layout' && from.find((r) => r.e.slug !== ranked[0]?.e.slug)) || from[0] || null;
 }
 
 const usedCount = new Map();
 const picks = {};
-for (const layer of ['layout', ...LAYERS.filter((l) => l !== 'layout')]) { // fewest donors can carry the layout
+for (const layer of ['layout', ...LAYERS.filter((l) => l !== 'layout')]) {
   if (ownContent && layer === 'imagery') { picks[layer] = null; continue; }
   const pick = pickForLayer(layer, usedCount);
   picks[layer] = pick;
@@ -197,13 +164,12 @@ function directionsUnion() {
   return s;
 }
 
-/** Force-swap one layer's donor to the first candidate matching `want` that isn't already
- *  picked here, respecting the ≤2-layers-per-donor cap. Used by both repair passes below. */
+/** Keeps the ≤2-layers-per-donor cap. */
 function trySwap(layer, want) {
   const current = picks[layer];
   if (current) usedCount.set(current.e.slug, usedCount.get(current.e.slug) - 1);
   let cands = eligible(layerPool(layer).filter(want), usedCount, current?.e.slug);
-  if (!cands.length) cands = eligible(layerPoolAll(layer).filter(want), usedCount, current?.e.slug); // MUST-constraint fallback — see rankedAll comment above
+  if (!cands.length) cands = eligible(layerPoolAll(layer).filter(want), usedCount, current?.e.slug);
   if (cands.length) {
     picks[layer] = cands[0];
     usedCount.set(cands[0].e.slug, (usedCount.get(cands[0].e.slug) || 0) + 1);
@@ -213,7 +179,6 @@ function trySwap(layer, want) {
   return false;
 }
 
-// donor set must span >=2 distinct directions
 if (!ownContent && directionsUnion().size < 2) {
   for (const layer of REPAIR_ORDER) {
     const union = directionsUnion();
@@ -221,8 +186,7 @@ if (!ownContent && directionsUnion().size < 2) {
   }
 }
 
-// bold-tilt: unless the brief explicitly wants quiet/minimalist, at least one donor must
-// carry brutalist or expressive
+// Counters the pull towards quiet, minimal designs.
 const quietIntent = ownContent || wantDir.includes('minimalist') || /\bquiet\b|\bminimal(ist)?\b/i.test(args.brief || '');
 if (!quietIntent) {
   const isBold = (r) => has(r.e.directions, 'brutalist') || has(r.e.directions, 'expressive');
@@ -232,7 +196,6 @@ if (!quietIntent) {
   }
 }
 
-// ── e. output ────────────────────────────────────────────────────────────────
 function patternPath(patSlug, donorCorpus) {
   for (const c of [donorCorpus, 'production', 'expressive']) {
     if (existsSync(join(ROOT, 'corpus', c, 'patterns', `${patSlug}.md`))) return `corpus/${c}/patterns/${patSlug}.md`;

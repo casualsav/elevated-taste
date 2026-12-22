@@ -1,21 +1,11 @@
 #!/usr/bin/env node
 /**
- * refresh.mjs — staleness pass over the corpus. "Self-upgrading" must mean CURRENT, not just
- * bigger: sites redesign and captures rot. Monthly (refresh.yml), this re-captures the N
- * oldest exemplars and:
- *   - DEAD site (HTTP >= 400 / network error): reported for human review — never auto-removed.
- *   - DRIFTED (screenshot dHash distance > threshold vs the last recorded fingerprint): re-distilled
- *     and landed on main in the same run if it passes the gate, else held in a refresh/<date>-<slug>
- *     PR labelled hold (lib/land.mjs, same as evolve).
- *   - unchanged: capture freshened locally, no PR.
+ * Monthly staleness pass: re-captures the N least recently seen exemplars.
+ * A dead site is reported, never removed. A drifted one is distilled again and landed or held like
+ * evolve's (lib/land.mjs). Drift is judged against corpus/fingerprints.json, because captures are never
+ * pushed; a site without a fingerprint gets one for next time.
  *
- * Captures are never pushed, so the comparison point is the site's fingerprint in
- * corpus/fingerprints.json (tooling/lib/fingerprints.mjs), with a local previous screenshot as a
- * fallback on a box that has one. Every capture records a fresh fingerprint and `checked` date,
- * committed to main at the end of the run, so the next pick moves on to the next-oldest sites.
- * With no fingerprint yet, drift can't be judged: the site is fingerprinted for next time.
- *
- *   node tooling/refresh.mjs --limit 3 [--threshold 60] [--dry-run]
+ * node tooling/refresh.mjs --limit 3 [--threshold 60] [--dry-run]
  */
 import { readFileSync, readdirSync, existsSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -40,7 +30,7 @@ function fmField(md, key) {
   return line ? line.slice(line.indexOf(':') + 1).trim().replace(/^["']|["']$/g, '') : null;
 }
 
-/** Least recently seen first: the later of the exemplar's `captured` date and its last fingerprint check. */
+/** The later of the exemplar's `captured` date and its last fingerprint check. */
 function oldestExemplars(limit) {
   const fps = loadFingerprints(ROOT);
   const all = [];
@@ -67,7 +57,7 @@ async function alive(url) {
 
 function drift(oldPng, newPng) {
   const r = spawnSync('python3', [join(ROOT, 'tooling', 'dhash.py'), oldPng, newPng], { encoding: 'utf8' });
-  if (r.status !== 0) return null; // no python/pillow → drift unknowable, fail open to "freshen only"
+  if (r.status !== 0) return null; // no python or Pillow: drift unknown, so only freshen
   const d = parseInt(r.stdout.trim(), 10);
   return Number.isFinite(d) ? d : null;
 }
@@ -80,13 +70,12 @@ async function main() {
 
   const dead = [], drifted = [], freshened = [], failed = [];
   const fps = loadFingerprints(ROOT);
-  const updates = {}; // fingerprints to record for sites that won't stay drifted-and-unlanded
+  const updates = {};
   const today = new Date().toISOString().slice(0, 10);
   for (const c of picks) {
     const live = await alive(c.url);
     if (!live.ok) { dead.push({ ...c, status: live.status }); log(`  DEAD ${c.slug}: ${live.status}`); continue; }
 
-    // stash the previous capture (if one is on disk) before we overwrite it
     const shot = join(ROOT, 'corpus', c.corpus, 'screenshots', c.slug, 'desktop.png');
     let prev = null;
     if (existsSync(shot)) { prev = join(mkdtempSync(join(tmpdir(), `refresh-${c.slug}-`)), 'old.png'); copyFileSync(shot, prev); }
@@ -108,7 +97,7 @@ async function main() {
       const { distillCandidate } = await import(pathToFileURL(join(ROOT, 'tooling', 'distill.mjs')).href);
       const ok = await distillCandidate({ slug: c.slug, corpus: c.corpus, url: c.url, source: 'refresh' });
       if (ok) drifted.push({ ...c, distance, fingerprint });
-      else failed.push(c); // keep the old fingerprint so next month still sees the drift
+      else failed.push(c); // keeps the old fingerprint, so next month still sees the drift
     } else {
       freshened.push({ ...c, distance });
       if (fingerprint) updates[key] = fingerprint;
@@ -129,7 +118,7 @@ async function main() {
 
   log(`\nrefresh done — ${drifted.length} re-distilled, ${freshened.length} freshened, ${dead.length} dead, ${failed.length} failed`);
   for (const d of dead) log(`  DEAD (human review — deprecate or re-point): ${d.corpus}/${d.slug} ${d.url} (${d.status})`);
-  if (dead.length) process.exitCode = 78; // visible in CI without failing the whole run hard
+  if (dead.length) process.exitCode = 78;
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

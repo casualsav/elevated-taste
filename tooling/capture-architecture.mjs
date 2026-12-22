@@ -1,10 +1,8 @@
-// Page-architecture probe: the STRUCTURAL layers a screenshot + flat style-tally miss —
-// fixed/sticky stacking, full-viewport backdrops, blend/glass overlays, transparent
-// scroll sections, design-token surface, font/breakpoint/resource stack. Merged into
-// raw/<slug>.json under `architecture`; the distiller reads it to name the mechanism.
-// Read-only; every block is independently guarded so one bad probe can't sink the rest.
+// Structural layers a screenshot misses: sticky stacking, backdrops, blend and glass overlays, tokens,
+// fonts, breakpoints. Read-only; merged into raw/<slug>.json under `architecture`.
+// Every block is guarded, so one bad probe cannot sink the rest.
 
-// ── in-page profiler (serialized; no module-scope refs) ──
+// Runs in the browser: no module-scope identifiers.
 function architectureProfileFn() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const csCache = new Map();
@@ -27,7 +25,6 @@ function architectureProfileFn() {
   const out = {};
   const run = (name, fn) => { try { out[name] = fn(); } catch (e) { out[name] = { error: String(e && e.message || e) }; } };
 
-  // 1. fixed/sticky stacking layers + role guess
   run('layers', () => {
     const layers = [];
     let fixed = 0, sticky = 0, hasBackdrop = false, hasBlend = false;
@@ -65,7 +62,6 @@ function architectureProfileFn() {
   });
   function signOf(v) { if (!v || v === 'auto') return 'auto'; const n = parseFloat(v); if (Number.isNaN(n)) return 'auto'; return n === 0 ? '0' : (n > 0 ? '+' : '-'); }
 
-  // 2. section-level surfaces — transparent/translucent scroll blocks
   run('surfaces', () => {
     const seen = new Set();
     const cands = Array.from(document.querySelectorAll('section'));
@@ -85,7 +81,6 @@ function architectureProfileFn() {
     return { blocks, summary: { blocks: blocks.length, transparent_blocks: transN, transparent_height_pct: totalH ? Math.round(transH / totalH * 100) : 0 } };
   });
 
-  // 3. blend / glass census
   run('blend_glass', () => {
     const mix = {}, mixEx = {}, bgb = {}, bgbEx = {}, bdf = {}, bdfEx = {};
     const bump = (map, ex, v, el) => { map[v] = (map[v] || 0) + 1; if (!ex[v]) ex[v] = hint(el); };
@@ -99,7 +94,6 @@ function architectureProfileFn() {
     return { mix_blend_mode: top(mix, mixEx), background_blend_mode: top(bgb, bgbEx), backdrop_filter: top(bdf, bdfEx) };
   });
 
-  // 4. z-index stack among positioned elements
   run('z_stack', () => {
     const zmap = {}; const zels = [];
     for (const el of els) {
@@ -114,7 +108,6 @@ function architectureProfileFn() {
     return { values, top };
   });
 
-  // 5. design tokens (custom properties)
   run('tokens', () => {
     const rootCS = getComputedStyle(document.documentElement);
     const sample = {}; let count = 0;
@@ -124,9 +117,9 @@ function architectureProfileFn() {
       count++;
       if (Object.keys(sample).length < 150) sample[name] = rootCS.getPropertyValue(name).trim().slice(0, 120);
     }
-    if (count === 0) { // fallback: parse :root/html rules
+    if (count === 0) {
       for (const ss of document.styleSheets) {
-        let rules; try { rules = ss.cssRules; } catch (e) { continue; }
+        let rules; try { rules = ss.cssRules; } catch { continue; }
         if (!rules) continue;
         for (const r of rules) {
           if (r.type === 1 && /(^|,)\s*(:root|html)\b/.test(r.selectorText || '') && r.style) {
@@ -143,11 +136,10 @@ function architectureProfileFn() {
     return { count, sample };
   });
 
-  // 6. @font-face + loaded families
   run('fonts', () => {
     const faces = []; const families = new Set();
     outer: for (const ss of document.styleSheets) {
-      let rules; try { rules = ss.cssRules; } catch (e) { continue; }
+      let rules; try { rules = ss.cssRules; } catch { continue; }
       if (!rules) continue;
       for (const r of rules) {
         if (r.type !== 5 || !r.style) continue; // CSSFontFaceRule
@@ -155,7 +147,7 @@ function architectureProfileFn() {
         const srcRaw = s.src || '';
         const um = srcRaw.match(/url\(([^)]+)\)/);
         let src_host = 'inline/self';
-        if (um) { try { src_host = new URL(um[1].replace(/["']/g, ''), location.href).hostname; } catch (e) {} }
+        if (um) { try { src_host = new URL(um[1].replace(/["']/g, ''), location.href).hostname; } catch {} }
         const fm = srcRaw.match(/format\(([^)]+)\)/);
         faces.push({
           family: (s.fontFamily || '').replace(/["']/g, ''), weight: s.fontWeight || 'normal',
@@ -164,11 +156,10 @@ function architectureProfileFn() {
         if (faces.length >= 20) break outer;
       }
     }
-    try { for (const f of document.fonts) { families.add((f.family || '').replace(/["']/g, '')); if (families.size >= 15) break; } } catch (e) {}
+    try { for (const f of document.fonts) { families.add((f.family || '').replace(/["']/g, '')); if (families.size >= 15) break; } } catch {}
     return { faces, loaded_families: [...families].slice(0, 15) };
   });
 
-  // 7. media-query breakpoints
   run('breakpoints', () => {
     const set = new Set();
     const walk = (rules) => {
@@ -181,11 +172,10 @@ function architectureProfileFn() {
         }
       }
     };
-    for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch (e) { continue; } if (rules) walk(rules); }
+    for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch { continue; } if (rules) walk(rules); }
     return [...set].sort((a, b) => a - b).slice(0, 20);
   });
 
-  // 8. element census + landmarks + headings
   run('element_census', () => {
     const q = (s) => document.querySelectorAll(s).length;
     let scrollSnap = 0;
@@ -198,7 +188,6 @@ function architectureProfileFn() {
     };
   });
 
-  // 9. images
   run('images', () => {
     const imgs = Array.from(document.querySelectorAll('img[src]'));
     const formats = {}; let withSrcset = 0, lazy = 0;
@@ -208,20 +197,19 @@ function architectureProfileFn() {
       const src = im.getAttribute('src') || '';
       let ext;
       if (src.startsWith('data:')) ext = 'data';
-      else { try { const m = new URL(src, location.href).pathname.match(/\.([a-z0-9]+)$/i); ext = m ? m[1].toLowerCase() : 'other'; } catch (e) { ext = 'other'; } }
+      else { try { const m = new URL(src, location.href).pathname.match(/\.([a-z0-9]+)$/i); ext = m ? m[1].toLowerCase() : 'other'; } catch { ext = 'other'; } }
       formats[ext] = (formats[ext] || 0) + 1;
     }
     const fmt = Object.entries(formats).sort((a, b) => b[1] - a[1]).slice(0, 10).reduce((o, [k, v]) => ((o[k] = v), o), {});
     return { total: imgs.length, with_srcset: withSrcset, lazy, formats: fmt };
   });
 
-  // 10. third-party resource hosts (stack / CDN reveal)
   run('resources', () => {
     const entries = performance.getEntriesByType('resource');
     const pageHost = location.hostname;
     const hosts = {};
     for (const e of entries) {
-      let h; try { h = new URL(e.name).hostname; } catch (err) { continue; }
+      let h; try { h = new URL(e.name).hostname; } catch { continue; }
       if (!h || h === pageHost) continue;
       (hosts[h] ||= { count: 0, kinds: new Set() });
       hosts[h].count++; hosts[h].kinds.add(e.initiatorType);
@@ -229,7 +217,6 @@ function architectureProfileFn() {
     return Object.entries(hosts).sort((a, b) => b[1].count - a[1].count).slice(0, 20).map(([host, v]) => ({ host, count: v.count, kinds: [...v.kinds] }));
   });
 
-  // 11. layout primitives
   run('layout', () => {
     let grid = 0, flex = 0, iflex = 0, igrid = 0, ar = 0; const widths = {};
     for (const el of els) {
@@ -243,7 +230,6 @@ function architectureProfileFn() {
     return { display: { grid, flex, inline_flex: iflex, inline_grid: igrid }, container_widths, aspect_ratio_used: ar };
   });
 
-  // 12. document meta
   run('meta', () => {
     const g = (sel) => document.querySelector(sel);
     const colorScheme = g('meta[name="color-scheme"]')?.content || getComputedStyle(document.documentElement).colorScheme || null;

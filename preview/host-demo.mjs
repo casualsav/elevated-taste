@@ -1,6 +1,5 @@
-// Minimal single-file static host for a temporary public demo (cloudflared/tailscale
-// in front). Serves one HTML file for ANY path, re-read per request so edits show on
-// refresh. Not part of the corpus tooling — a throwaway preview host.
+// Serves one HTML file for any path, for a temporary public demo behind a tunnel. The file is read per
+// request, so edits show on refresh.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

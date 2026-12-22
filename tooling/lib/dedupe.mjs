@@ -1,15 +1,11 @@
 /**
- * Dedupe harvested candidates against what's already in the corpus (Phase 3).
- *
- * The corpus carries stable identity in two places — `slug` and `url` — across both
- * `corpus/<corpus>/sources.json` logs. A candidate is "new" only if neither its slug nor its
- * normalized URL already exists (in either corpus) and it isn't a duplicate within the batch.
+ * A candidate is new only if neither its slug nor its normalized URL is in either corpus, and it is not
+ * a duplicate within the batch.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** host+path, lowercased, protocol/www/query/hash/trailing-slash stripped — so
- *  https://www.Linear.app/ and http://linear.app match. */
+/** https://www.Linear.app/ and http://linear.app match. */
 export function normalizeUrl(u) {
   if (!u) return '';
   let s = String(u).trim().toLowerCase();
@@ -24,7 +20,6 @@ export function normalizeUrl(u) {
   }
 }
 
-/** Pull a scalar frontmatter field from an exemplar .md (first `---` block). */
 function frontmatterField(md, key) {
   const m = md.match(/^---\n([\s\S]*?)\n---/);
   if (!m) return null;
@@ -32,10 +27,7 @@ function frontmatterField(md, key) {
   return line ? line.slice(line.indexOf(':') + 1).trim().replace(/^["']|["']$/g, '') : null;
 }
 
-/**
- * Gather existing { slugs, urls } from the actual exemplar files (the source of truth), not the
- * derived sources.json — so a freshly-merged exemplar is deduped immediately, even per-website PR.
- */
+/** From the exemplar files, not the derived sources.json, so a site that just landed is seen at once. */
 export function loadExistingKeys(root, corpora = ['production', 'expressive']) {
   const slugs = new Set();
   const urls = new Set();
@@ -53,10 +45,7 @@ export function loadExistingKeys(root, corpora = ['production', 'expressive']) {
   return { slugs, urls };
 }
 
-/**
- * Split candidates into { fresh, skipped }. Each skipped item carries a `reason`.
- * `keys` is the output of loadExistingKeys (pass it in so callers can reuse it).
- */
+/** `keys` comes from loadExistingKeys. Each skipped item carries a `reason`. */
 export function filterNew(candidates, keys) {
   const fresh = [];
   const skipped = [];

@@ -1,5 +1,4 @@
-// The write hook and the Stop-gate as an installed plugin runs them: in somebody else's git
-// project, over stdin, one process per event. Tool results have the shape Claude Code sends.
+// Runs the hooks as an installed plugin does: in another git project, over stdin, one process per event.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -129,7 +128,7 @@ test('a whole-file write counts as a build only while it is recent', () => {
   assert.match(p.stop(), /lock-coverage/);
   const scope = join(p.dir, '.claude', '.cache', 'design-scope.json');
   const s = JSON.parse(readFileSync(scope, 'utf8'));
-  for (const e of s.entries) e.ts -= 5 * 3600_000; // the build was this morning
+  for (const e of s.entries) e.ts -= 5 * 3600_000;
   writeFileSync(scope, JSON.stringify({ ...s, blocks: {}, totals: {}, flags: {} }));
   p.edit('b.css', '.b { display: flex; }');
   assert.equal(p.stop(), '');

@@ -1,5 +1,3 @@
-// The FWA — cutting-edge / experimental craft → expressive corpus.
-// Case/award detail pages under /cases/. TUNE if extraction returns 0.
 export default {
   name: 'thefwa',
   corpus: 'expressive',

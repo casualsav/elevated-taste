@@ -4,7 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-# Adjust if the repo lives elsewhere. Runs as your user so `gh` uses your auth + `claude` your subscription.
+# Runs as your user, so `gh` uses your login and `claude` your subscription.
 WorkingDirectory=/projects/taste
 ExecStart=/projects/taste/tooling/bot.sh
 EnvironmentFile=-%h/.config/taste/evolve.env

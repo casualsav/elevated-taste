@@ -1,16 +1,7 @@
 name: evolve
-# Weekly self-evolving ingestion — fully off-box.
-# harvest → dedupe → resolve → capture → distill (subscription via CLAUDE_CODE_OAUTH_TOKEN)
-# → gate each site and land it on main (one commit per site), or open a PR labelled `hold`
-# when it fails the gate → optional Telegram digest.
-#
-# Required secret:  CLAUDE_CODE_OAUTH_TOKEN   (from `claude setup-token` — subscription auth, no API fees)
+# Weekly ingestion: tooling/evolve.mjs, off-box. Captures stay on the runner and are never pushed.
+# Required secret:  CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`: subscription auth, no API fees)
 # Optional secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (weekly digest)
-#
-# The gate (reconcile-sources + validate + render-patterns --check) runs here, on each
-# site's change merged onto main, because a PR or push made with GITHUB_TOKEN triggers no
-# other workflow. For the same reason the run dispatches post-merge-derivations itself
-# once anything has landed. Captures stay on the ephemeral runner: they are never pushed.
 
 on:
   schedule:
@@ -53,7 +44,7 @@ jobs:
       - name: Install Claude Code CLI
         run: npm install -g @anthropic-ai/claude-code
 
-      - run: pip install --quiet pillow # tooling/dhash.py (fingerprints for refresh drift)
+      - run: pip install --quiet pillow # for tooling/dhash.py
 
       - name: Configure git author
         run: |

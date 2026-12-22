@@ -1,22 +1,11 @@
 #!/usr/bin/env node
 /**
- * eval-retrieval.mjs — does query.mjs bring back the right exemplars for real briefs?
+ * Does query.mjs bring back the right exemplars for real briefs? Runs tooling/eval/retrieval-cases.json
+ * with the brief alone, as a person asks. Exits 1 below `min_hit3` or `min_app_first`.
+ * A real app screen covering a job the brief implies also counts as right: otherwise each new one that
+ * outranks the listed sites would read as retrieval getting worse.
  *
- * Runs every case in tooling/eval/retrieval-cases.json through the same ranking the CLI and
- * build-sheet.mjs use (brief only, no flags: that is how a person or a model actually asks),
- * then prints hit@3 and MRR per case.
- *
- * A right answer is a slug the case lists, or any real app screen (`surface: app`) whose
- * when_to_use covers an app job the brief implies (dashboard, data-table, auth …). The corpus
- * grows every week; without that second rule each new app screen that rightly outranks the
- * listed sites would read as retrieval getting worse. Exits 1 when fewer cases than `min_hit3` hit in the top 3,
- * so CI catches a ranking or tagging change that makes retrieval worse.
- *
- * It also counts "app screen first": of the briefs that name an app job the corpus has a real
- * app screen for, how many rank one first. Exits 1 below `min_app_first`.
- *
- *   node tooling/eval-retrieval.mjs            # table + totals
- *   node tooling/eval-retrieval.mjs --json
+ * node tooling/eval-retrieval.mjs [--json]
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

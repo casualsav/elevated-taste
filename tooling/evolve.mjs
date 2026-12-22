@@ -1,25 +1,18 @@
 #!/usr/bin/env node
 /**
- * evolve.mjs — Phase 3 self-evolving loop orchestrator.
+ * The self-evolving loop: harvest → dedupe → resolve → dedupe → capture → distill → land or hold.
+ * Each distilled site is gated and lands on main as its own commit; one that fails opens a PR
+ * labelled `hold` (lib/land.mjs). Config is evolve.config.json, which the control bot edits.
  *
- * Stages: load config → candidates (harvest --json | injected) → dedupe pass 1 (vs corpus)
- *         → resolve detail-page URLs → slug from the REAL site URL → dedupe pass 2 (resolved
- *         identity) → cap → capture → distill (subscription `claude -p`) → land or hold → report.
- *
- * Each distilled site is gated (reconcile + validate + render check) and landed on main as its
- * own commit in the same run; one that fails the gate opens a PR labelled `hold` instead
- * (lib/land.mjs). It never writes the canonical sources.json: post-merge-derivations does.
- * Config is evolve.config.json (the CP5 bot edits it).
- *
- *   node tooling/evolve.mjs --dry-run --candidates cand.json   # plan only, offline, no writes
- *   node tooling/evolve.mjs                                     # full live run (uses subscription)
- *   node tooling/evolve.mjs --limit 2 --no-pr --no-report
+ * node tooling/evolve.mjs --dry-run --candidates cand.json   # plan only, offline, no writes
+ * node tooling/evolve.mjs                                     # full live run (uses subscription)
+ * node tooling/evolve.mjs --limit 2 --no-pr --no-report
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve as presolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadExistingKeys, filterNew, normalizeUrl } from './lib/dedupe.mjs';
+import { loadExistingKeys, filterNew } from './lib/dedupe.mjs';
 
 const ROOT = presolve(dirname(fileURLToPath(import.meta.url)), '..');
 const log = (...a) => console.log(...a);
@@ -62,15 +55,12 @@ function spawnNode(scriptRelPath, args, opts = {}) {
   return spawnSync('node', [join(ROOT, scriptRelPath), ...args], { cwd: ROOT, encoding: 'utf8', ...opts });
 }
 
-// ── stage 1: candidates ──────────────────────────────────────────────────────
-/** Human-queued sources (tooling/manual-sources.json) — ingested FIRST, before gallery
- *  harvest, so under-covered app-UI categories (see tooling/coverage.mjs) can be filled
- *  deliberately. Already-merged entries are dropped by dedupe, so the file never needs
- *  mutation after ingestion. */
+/**
+ * Hand-queued sources, ingested before the gallery harvest to fill gaps coverage.mjs finds. Dedupe
+ * drops what already landed, so the file needs no clean-up.
+ */
 function manualCandidates() {
-  // Absent is fine (nothing queued); present-but-unparseable is a config error only a human
-  // can fix. Both used to return [] in silence, which is how a queued backlog can stop being
-  // ingested for weeks without a single line of output saying so.
+  // Absent means nothing queued. Unparseable is a config error only a person can fix, so say it.
   const p = join(ROOT, 'tooling/manual-sources.json');
   if (!existsSync(p)) { log('manual-sources: none queued (tooling/manual-sources.json absent)'); return []; }
   let m;
@@ -93,23 +83,20 @@ async function getCandidates(cfg, args) {
     return Array.isArray(arr) ? arr : [];
   }
   const manual = manualCandidates();
-  // live: harvest emits JSON, never touching sources.json
   const limit = Math.max(cfg.candidates_per_run * 3, 12); // over-harvest; dedupe trims
   const harvestArgs = ['--json', '--limit', String(limit)];
   const r = spawnNode('tooling/harvest.mjs', harvestArgs);
   if (r.status !== 0) { console.error('harvest failed:', r.stderr || r.error?.message); return manual; }
   try { return [...manual, ...JSON.parse(r.stdout.trim().split('\n').pop())]; }
   catch (e) {
-    // Harvest exited 0 but emitted something unparseable — a harvester bug that silently
-    // degraded the run to manual-only. Loud, but not fatal: manual sources can still carry it.
+    // Not fatal: the manual sources can still carry the run.
     console.error(`harvest emitted unparseable JSON despite exit 0: ${e.message} · stdout tail: ${(r.stdout || '').trim().slice(-200)}`);
     return manual;
   }
 }
 
-// ── stage 2: resolve detail-page URLs → real external site (best-effort, live only) ──
-// The slug is derived from the RESOLVED site URL, never the gallery detail URL — a detail-URL
-// slug would name every candidate after the gallery and collide across weeks.
+// The slug comes from the resolved site URL: one from the gallery's detail URL would name every
+// candidate after the gallery and collide across weeks.
 async function resolveCandidates(fresh, { dryRun }) {
   const out = [];
   let resolver = null;
@@ -125,10 +112,9 @@ async function resolveCandidates(fresh, { dryRun }) {
   return out;
 }
 
-// ── run lock: timer + Telegram /run + manual invocations share one working tree ──
-const degradedSites = []; // sites distilled on reduced evidence — surfaced in the run + digest
+const degradedSites = []; // distilled on reduced evidence; shown in the run log and the digest
 const LOCK = join(ROOT, '.cache', 'evolve.lock');
-const LOCK_STALE_MS = 2 * 3600_000; // a run is capped well under 2h; older locks are crash leftovers
+const LOCK_STALE_MS = 2 * 3600_000; // a run is capped well under 2h, so an older lock is a crash leftover
 function acquireLock() {
   mkdirSync(join(ROOT, '.cache'), { recursive: true });
   try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); return true; }
@@ -151,12 +137,11 @@ function printPlan(picked, skipped, cfg) {
   }
 }
 
-// ── live stages (filled across CP2/CP3; dynamic-imported so dry-run never needs them) ──
 function captureOne(c, cfg) {
   const r = spawnNode('tooling/capture.mjs', ['--url', c.url, '--slug', c.slug, '--corpus', c.corpus, '--settle', String(cfg.capture_settle_ms)]);
   if (r.status !== 0) { log(`  capture failed: ${c.slug} — ${(r.stderr || '').trim().split('\n').pop()}`); return false; }
-  // quality gate: a bot-wall / blank page produces a tiny screenshot and thin HTML —
-  // distilling it would fabricate an exemplar from an error page.
+  // A bot wall or blank page gives a tiny screenshot and thin HTML; distilling it would invent an
+  // exemplar from an error page.
   try {
     const shot = statSync(join(ROOT, 'corpus', c.corpus, 'screenshots', c.slug, 'desktop.png'));
     if (shot.size < 25_000) { log(`  capture rejected: ${c.slug} — desktop.png only ${Math.round(shot.size / 1024)}KB (bot-wall/blank?)`); return false; }
@@ -164,11 +149,9 @@ function captureOne(c, cfg) {
     if (html.size < 10_000) { log(`  capture rejected: ${c.slug} — raw html only ${Math.round(html.size / 1024)}KB (bot-wall/blank?)`); return false; }
   } catch (e) { log(`  capture rejected: ${c.slug} — expected outputs missing (${e.message})`); return false; }
 
-  // capture.mjs's sub-captures fail independently and it still exits 0, so a hollowed-out
-  // capture used to pass this gate and get distilled on whatever survived. `code` (the rendered
-  // HTML/CSS) is the evidence distillation is grounded in — without it the session would work
-  // from screenshots alone, which is the one thing the pipeline must never do. That one is
-  // fatal for the candidate; the rest reduce the evidence without invalidating it.
+  // capture.mjs exits 0 even when a sub-capture failed. Without `code` (the rendered HTML/CSS) the
+  // session would work from screenshots alone, so that one rejects the candidate; the others only
+  // reduce the evidence.
   const prof = captureErrorsFor(c.slug);
   if (!prof.ok) { log(`  capture rejected: ${c.slug} — ${prof.reason}`); return false; }
   const fatal = prof.stages.filter((s) => s === 'code' || s === 'desktop');
@@ -180,8 +163,7 @@ function captureOne(c, cfg) {
   return true;
 }
 
-/** Which sub-captures failed, per raw/<slug>.json. An unreadable profile is itself a reject —
- *  swallowing that here would just reintroduce the bug this gate exists to close. */
+/** Which sub-captures failed, per raw/<slug>.json. An unreadable profile rejects the candidate. */
 function captureErrorsFor(slug) {
   const p = join(ROOT, 'raw', `${slug}.json`);
   try {
@@ -195,9 +177,9 @@ async function distillOne(c) {
 }
 async function landSites(distilled, cfg) {
   const { landOrHold } = await import(pathToFileURL(join(ROOT, 'tooling/lib/land.mjs')).href);
-  return landOrHold(distilled, { cfg }); // one commit per site on main, or a hold PR
+  return landOrHold(distilled, { cfg });
 }
-/** Both digest secrets present — i.e. the run intends to send, so a miss is a real failure. */
+/** Both secrets present means the run intends to send, so a miss is a failure. */
 function digestConfigured() {
   return !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 }
@@ -206,16 +188,13 @@ async function sendReport(payload, cfg) {
   const { sendReport: send } = await import(pathToFileURL(join(ROOT, 'tooling/report.mjs')).href);
   let coverage = [];
   try { coverage = (await import(pathToFileURL(join(ROOT, 'tooling/coverage.mjs')).href)).coverageGaps(ROOT); }
-  catch (e) { log(`coverage gaps unavailable: ${e.message}`); } // advisory, but no longer silent
+  catch (e) { log(`coverage gaps unavailable: ${e.message}`); }
   const res = await send({ ...payload, coverage }, { cfg });
-  // The digest is the detection channel. report.mjs prints why a send failed, but nothing
-  // noticed that it HADN'T sent — so a dead channel looked like a healthy run.
   if (digestConfigured() && !res?.sent) log('report FAILED: digest not sent although TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID are set (reason above).');
   return res;
 }
 
-/** Fingerprint each landed site's capture so the monthly refresh can tell when it is redesigned
- *  (tooling/lib/fingerprints.mjs). Bookkeeping only; a miss never fails the run. */
+/** Lets the monthly refresh tell when a site is redesigned. A miss never fails the run. */
 async function recordFingerprints(landedSites, cfg = {}) {
   if (!landedSites.length) return;
   try {
@@ -237,7 +216,7 @@ function touchLastRun(extra = {}) {
     const p = join(ROOT, 'evolve.config.json');
     const cfg = JSON.parse(readFileSync(p, 'utf8'));
     writeFileSync(p, JSON.stringify({ ...cfg, last_run: new Date().toISOString(), ...extra }, null, 2) + '\n');
-  } catch (e) { log(`last_run not recorded: ${e.message}`); } // non-fatal, but no longer silent
+  } catch (e) { log(`last_run not recorded: ${e.message}`); }
 }
 
 async function main() {
@@ -252,19 +231,15 @@ async function main() {
   try {
 
   const raw = await getCandidates(cfg, args);
-  // Slug now only for candidates already pointing at the real site; detail-page candidates
-  // get theirs from the resolved URL inside resolveCandidates.
+  // Detail-page candidates get their slug from the resolved URL in resolveCandidates.
   const candidates = raw.map((c) => (c.needs_resolve ? { ...c } : { ...c, slug: c.slug || slugFromUrl(c.url) }));
   log(`candidates in: ${candidates.length}`);
 
   const keys = loadExistingKeys(ROOT, cfg.corpora);
-  // pass 1: cheap pre-resolve dedupe (known site URLs + in-batch duplicates)
   const pass1 = filterNew(candidates, keys);
   const resolved = await resolveCandidates(pass1.fresh, args);
-  // pass 2: the resolved site URL + real slug re-checked against the corpus — a gallery links
-  // the same site under a fresh detail URL every week, so pass 1 alone would re-ingest it.
-  // Skipped in dry-run: unresolved candidates still carry gallery URLs there and would
-  // false-positive as in-batch slug duplicates.
+  // A gallery links the same site under a fresh detail URL every week, so the first pass misses it.
+  // Skipped in dry-run: unresolved candidates still carry gallery URLs and would look like duplicates.
   const pass2 = args.dryRun ? { fresh: resolved, skipped: [] } : filterNew(resolved, keys);
   const skipped = [...pass1.skipped, ...pass2.skipped];
   const picked = pass2.fresh.slice(0, limit);
@@ -287,17 +262,14 @@ async function main() {
   const landed = results.filter((r) => r.landed).length;
   const held = results.filter((r) => r.pr?.url).length;
   log(`landed ${landed} on main, held ${held} for review (PR labelled hold)`);
-  // land.mjs returns per-site failures on `.error`; print them, so a run that distilled fine but
-  // landed nothing never reads like a clean one.
   for (const r of results.filter((x) => x.error)) log(`  landing failed: ${r.slug} — ${r.error}`);
   await recordFingerprints(results.filter((r) => r.landed && r.landed.sha !== 'DRY'), cfg);
   if (!args.noReport) { try { await sendReport({ results, skipped, degraded: degradedSites }, cfg); } catch (e) { log(`report failed: ${e.message}`); } }
   touchLastRun();
   log('\ndone. Passing sites are on main (one commit each); failing ones wait in a hold PR.');
 
-  // Captured sites but distilled none = failure, not a quiet "nothing new". Four weekly runs
-  // 401'd on every candidate and still reported success. Set the code AFTER the digest sends,
-  // so the report that explains the failure still reaches the owner.
+  // Captured sites but distilled none is a failure, not "nothing new". The exit code is set after the
+  // digest sends, so the report that explains it still goes out.
   if (captured.length && !distilled.length) {
     log(`FAILED: captured ${captured.length} site(s) but distilled 0 — see the distill errors above.`);
     process.exitCode = 1;

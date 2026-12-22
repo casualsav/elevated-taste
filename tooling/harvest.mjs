@@ -1,14 +1,11 @@
 #!/usr/bin/env node
-// Harvest winner URLs + public metadata from gallery listing pages into
-// corpus/<corpus>/sources.json. Robots-aware, rate-limited, cached, graceful.
+// Harvests winner URLs and public metadata from gallery listings into corpus/<corpus>/sources.json.
+// Robots-aware, rate-limited, cached. Gallery markup is never treated as design. Paywalled sources
+// (Mobbin, Refero) have no adapter: add them to tooling/manual-sources.json.
 //
-//   node tooling/harvest.mjs --gallery landbook --limit 8 --dry-run
-//   node tooling/harvest.mjs --corpus production --limit 20
-//   node tooling/harvest.mjs --all --limit 20
-//
-// Galleries are used ONLY to discover URLs + metadata — gallery markup is never
-// treated as design. Paywalled sources (Mobbin/Refero) have no adapter; add them
-// by hand to tooling/manual-sources.json.
+// node tooling/harvest.mjs --gallery landbook --limit 8 --dry-run
+// node tooling/harvest.mjs --corpus production --limit 20
+// node tooling/harvest.mjs --all --limit 20
 
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -37,7 +34,7 @@ function parseArgs(argv) {
     else if (t === '--gallery') a.gallery = argv[++i];
     else if (t === '--corpus') a.corpus = argv[++i];
     else if (t === '--limit') a.limit = parseInt(argv[++i], 10) || 12;
-    else if (t === '--json') a.json = true; // emit candidates to stdout, do NOT touch sources.json (Phase 3)
+    else if (t === '--json') a.json = true; // to stdout; leaves sources.json alone
   }
   return a;
 }
@@ -70,7 +67,7 @@ async function extract(page, cfg, limit) {
       if (cfg.strategy === 'detail') {
         if (uHost !== host) continue;
         if (re && !re.test(u.pathname)) continue;
-      } else { // external
+      } else {
         if (uHost === host) continue;
         if (social.some((s) => uHost.includes(s))) continue;
       }
@@ -87,8 +84,7 @@ async function extract(page, cfg, limit) {
   }, { cfg, limit });
 }
 
-// A gallery that throws was warned about and then forgotten: harvest still exited 0, so a run
-// where every gallery was down looked like a run where the galleries simply had nothing new.
+// Counted so a run where every gallery was down does not read as "nothing new".
 let listingsAttempted = 0, listingsFailed = 0;
 
 const cfgOf = (a) => ({ strategy: a.strategy, detailPattern: a.detailPattern || null, linkSelector: a.linkSelector || 'a[href]' });
@@ -141,9 +137,7 @@ function mergeSources(corpus, entries) {
   const file = join(ROOT, 'corpus', corpus, 'sources.json');
   let existing = [];
   if (existsSync(file)) {
-    // NEVER rebuild from an empty base. Swallowing the parse error here rewrote the whole
-    // file from `[]`, silently dropping every existing entry — the one data-destroying path
-    // in this pipeline. A corrupt sources.json is stop-and-fix, not overwrite.
+    // Never rebuild from an empty base: that would drop every existing entry.
     try { existing = JSON.parse(readFileSync(file, 'utf8')); }
     catch (e) { throw new Error(`refusing to rewrite ${file}: the existing file is unparseable (${e.message}) — fix or restore it first. Nothing was written.`); }
     if (!Array.isArray(existing)) throw new Error(`refusing to rewrite ${file}: expected a JSON array, got ${typeof existing}. Nothing was written.`);
@@ -183,7 +177,6 @@ async function main() {
   }
 
   if (args.json) {
-    // Phase 3 emit mode: print candidates, never write the canonical sources.json.
     const all = [...byCorpus.production, ...byCorpus.expressive];
     process.stdout.write(JSON.stringify(all) + '\n');
     return;

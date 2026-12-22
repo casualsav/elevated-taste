@@ -1,39 +1,15 @@
 #!/usr/bin/env node
 /**
- * exemplar-preset.mjs — compose a buildable tokens PRESET from exemplar token snapshots.
- * The thesis feature: "Ramp's palette + Linear's motion" as one command, not a manual
- * transcription job.
+ * Composes a tokens preset from exemplar snapshots: "Ramp's palette + Linear's motion" in one command.
  *
- *   node tooling/exemplar-preset.mjs --name ramp-mix ramp:color,radius linear:motion
- *   node tokens/build.mjs --preset=ramp-mix        # -> tokens/tokens.css
+ * node tooling/exemplar-preset.mjs --name ramp-mix ramp:color,radius linear:motion
+ * node tokens/build.mjs --preset=ramp-mix        # -> tokens/tokens.css
+ * node tooling/exemplar-preset.mjs --name ramp-mix --out /path/to/app [--layout app-shell] \
+ *   [--layout-donor linear] ramp:color linear:motion
+ *   -> <app>/taste.preset.json, taste.tokens.css, and taste.lock.json, which later sessions reuse
  *
- *   # cross-repo: write the preset + BUILT css + theme lock into a consuming project
- *   node tooling/exemplar-preset.mjs --name ramp-mix --out /path/to/app ramp:color linear:motion
- *   #   -> <app>/taste.preset.json, <app>/taste.tokens.css, <app>/taste.lock.json
- *   # taste.lock.json records the donors so later sessions REUSE the same theme instead of
- *   # remixing (read by /compose before it picks donors).
- *
- *   # record the engine's layout pick alongside the token donors (--out mode only, since
- *   # that's the only mode that writes a lock file):
- *   node tooling/exemplar-preset.mjs --name ramp-mix --out /path/to/app --layout app-shell \
- *     --layout-donor linear ramp:color linear:motion   # -> lock.layout = {archetype, donor}
- *
- * Each source is <slug>[:<fields>] where fields ⊆ color,type,space,radius,shadow,motion
- * (default: all). Later sources override earlier ones on overlapping fields. Snapshots are
- * found in corpus/{production,expressive}/tokens/<slug>.json.
- *
- * Mapping (snapshot → DTCG preset that tokens/build.mjs deep-merges over the base):
- *  - color: top-level house-named keys (bg/surface/surface-2/fg/muted/subtle/border/accent/
- *    accent-fg) + any `roles` entries whose key matches a house color token. Exemplar-specific
- *    roles (e.g. spotlight-chartreuse) are skipped and listed — they belong in pattern knobs.
- *  - type: first non-mono family → font.sans, mono-looking family → font.mono; weights map to
- *    the nearest of regular/medium/semibold/bold; leading min→tight, max→normal.
- *    text scale: each house step (xs…display) takes the nearest snapshot size within 20%.
- *  - space: each house step (1…10) takes the nearest snapshot value within 25%.
- *  - radius: nearest onto sm/md/lg/xl; 9999px/50% → full.
- *  - shadow: entries (minus "none") in order → sm/md/lg.
- *  - motion: duration.fast = min, duration.slow = max, duration.base = median;
- *    ease.standard = first easing (entrance/exit keep the house curves).
+ * A source is <slug>[:<fields>], fields ⊆ color,type,space,radius,shadow,motion (default: all).
+ * A later source overrides an earlier one on the same field.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -58,10 +34,8 @@ function findSnapshot(slug) {
   return null;
 }
 
-/** For each house step name, adopt the nearest snapshot value within `tol` relative distance.
- *  A second pass keeps the scale strictly increasing — two adjacent steps never collapse
- *  onto the same snapshot value (drop the override rather than flatten the scale). */
-function nearestOntoScale(houseGroup, snapValues, tol, type) {
+/** Two adjacent steps never collapse onto the same value: the override is dropped instead. */
+function nearestOntoScale(houseGroup, snapValues, tol) {
   const out = {};
   const values = (snapValues || []).map(toPx).filter((v) => v != null && v > 0);
   if (!values.length) return out;
@@ -100,14 +74,13 @@ function mapColor(snap, skipped) {
     if (houseColors.has(k)) out[k] = token(v, 'color');
     else skipped.push(k);
   }
-  // dark axis: snapshots with a captured color.dark block map onto the house dark-context roles
   const dark = snap.color?.dark || {};
   const darkMap = { bg: 'bg-dark', surface: 'surface-dark', fg: 'fg-on-dark', muted: 'muted-on-dark', border: 'border-on-dark' };
   for (const [k, houseName] of Object.entries(darkMap)) {
     if (typeof dark[k] === 'string') out[houseName] = token(dark[k], 'color');
   }
-  // a light accent (e.g. Ramp acid yellow) usually shipped its own accent-fg; if the
-  // snapshot set accent but not accent-fg, leave the base's white and let the user check.
+  // A light accent (e.g. Ramp acid yellow) without a captured accent-fg keeps the base's white, which
+  // may not be readable on it.
   return Object.keys(out).length ? { color: out } : {};
 }
 
@@ -128,7 +101,7 @@ function mapType(snap) {
     const weight = {};
     for (const [name, target] of [['regular', 400], ['medium', 500], ['semibold', 600], ['bold', 700]]) {
       const w = nearest(target);
-      if (Math.abs(w - target) < 100) weight[name] = token(w, 'fontWeight'); // 590 is not "bold" — leave the base value
+      if (Math.abs(w - target) < 100) weight[name] = token(w, 'fontWeight'); // 590 is not "bold"
     }
     if (Object.keys(weight).length) out.weight = weight;
   }
@@ -136,7 +109,7 @@ function mapType(snap) {
   const leading = (snap.type?.leading || []).map(Number).filter(Boolean).sort((a, b) => a - b);
   if (leading.length >= 2) out.leading = { tight: token(leading[0], 'number'), normal: token(leading[leading.length - 1], 'number') };
 
-  const text = nearestOntoScale(HOUSE.text, snap.type?.scale, 0.2, 'dimension');
+  const text = nearestOntoScale(HOUSE.text, snap.type?.scale, 0.2);
   if (Object.keys(text).length) out.text = text;
   return out;
 }
@@ -182,7 +155,6 @@ function mapMotion(snap) {
   return out;
 }
 
-// ── CLI ───────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
 const nameIdx = args.indexOf('--name');
 const name = nameIdx !== -1 ? args[nameIdx + 1] : null;
@@ -215,11 +187,10 @@ for (const spec of sources) {
   const parts = {};
   if (fields.includes('color')) Object.assign(parts, mapColor(snap, skippedRoles));
   if (fields.includes('type')) Object.assign(parts, mapType(snap));
-  if (fields.includes('space')) { const s = nearestOntoScale(HOUSE.space, snap.space?.scale, 0.25, 'dimension'); if (Object.keys(s).length) parts.space = s; }
+  if (fields.includes('space')) { const s = nearestOntoScale(HOUSE.space, snap.space?.scale, 0.25); if (Object.keys(s).length) parts.space = s; }
   if (fields.includes('radius')) Object.assign(parts, mapRadius(snap));
   if (fields.includes('shadow')) Object.assign(parts, mapShadow(snap));
   if (fields.includes('motion')) Object.assign(parts, mapMotion(snap));
-  // later sources override earlier on overlap, group-by-group
   for (const [group, tokens] of Object.entries(parts)) preset[group] = { ...(preset[group] || {}), ...tokens };
 }
 
@@ -230,7 +201,6 @@ preset = {
 
 const groups = Object.keys(preset).filter((k) => !k.startsWith('$'));
 if (outDir) {
-  // cross-repo: the consuming project OWNS its theme — preset + built css + lock live there.
   const { buildCss } = await import(pathToFileURL(join(ROOT, 'tokens', 'build.mjs')).href);
   writeFileSync(join(outDir, 'taste.preset.json'), JSON.stringify(preset, null, 2) + '\n');
   const { css, count } = buildCss(preset, name);
@@ -239,11 +209,10 @@ if (outDir) {
   try { lock = JSON.parse(readFileSync(join(outDir, 'taste.lock.json'), 'utf8')); } catch { /* new lock */ }
   lock.preset = name;
   lock.donors = sources;
-  lock.patterns ||= []; // /compose (and the base skill workflow) append the patterns they use
+  lock.patterns ||= []; // /compose and the skill append the patterns they use
   lock.note = 'Theme lock — /compose and the web-design-taste skill reuse these donors instead of remixing. Regenerate with tooling/exemplar-preset.mjs --out.';
   if (layout || layoutDonor) lock.layout = { archetype: layout || null, donor: layoutDonor || null };
   writeFileSync(join(outDir, 'taste.lock.json'), JSON.stringify(lock, null, 2) + '\n');
-  // cross-build memory: same call, no separate step for a session to forget (best-effort, never blocks this command).
   appendRecent({ project: outDir, donors: sources, patterns: lock.patterns, ...(layout ? { layout } : {}) });
   console.log(`${outDir}: taste.preset.json + taste.tokens.css (${count} vars) + taste.lock.json — overrides: ${groups.join(', ') || '(none)'}`);
 } else {

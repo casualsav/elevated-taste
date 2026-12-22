@@ -1,19 +1,10 @@
 #!/usr/bin/env node
 /**
- * coverage.mjs — how well does the corpus cover its own mandate?
+ * How well the production corpus covers app UI against `category_targets` in evolve.config.json.
+ * Galleries mostly supply marketing pages, so app categories starve unless someone queues sources in
+ * tooling/manual-sources.json. An app job counts only real app screens, not a homepage picturing one.
  *
- * The production corpus claims app UI (dashboards, forms, tables, settings…) but award
- * galleries structurally supply marketing pages, so those categories starve unless someone
- * queues sources deliberately. This tool makes the gap visible: a when_to_use histogram vs
- * the `category_targets` in evolve.config.json. The weekly digest includes the gaps; fill
- * them by adding app-UI sites to tooling/manual-sources.json (evolve ingests those first).
- *
- * App jobs (dashboard, forms, settings …) count only exemplars whose `surface` is `app`, and
- * `docs` only `docs` surfaces: a product homepage that pictures a dashboard used to count as
- * dashboard coverage, which is how 2 real app screens read as "every target met".
- *
- *   node tooling/coverage.mjs            # full histogram + gaps
- *   import { coverageGaps } from './coverage.mjs'
+ * node tooling/coverage.mjs            # full histogram + gaps
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,13 +12,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Defaults if evolve.config.json carries no category_targets. Production corpus only —
-// the expressive corpus has no app-UI mandate.
+// Production only: the expressive corpus has no app-UI mandate.
 export const DEFAULT_TARGETS = {
   dashboard: 4, 'data-table': 3, forms: 3, settings: 2, onboarding: 2,
   auth: 2, 'empty-state': 2, checkout: 2, messaging: 2, pricing: 4, docs: 3,
 };
-// which surface a category must be captured from to count (absent → any surface counts)
+// The surface a category must be captured from to count; absent means any.
 export const SURFACE_FOR = {
   dashboard: 'app', 'data-table': 'app', forms: 'app', settings: 'app', onboarding: 'app',
   auth: 'app', 'empty-state': 'app', checkout: 'app', messaging: 'app', docs: 'docs',
@@ -46,7 +36,6 @@ function fmScalar(md, key) {
   return line ? line[1] : null;
 }
 
-/** when_to_use counts. With `{ bySurface: true }` an app job counts only from its SURFACE_FOR surface. */
 export function coverageHistogram(root = ROOT, corpus = 'production', { bySurface = false } = {}) {
   const counts = {};
   const dir = join(root, 'corpus', corpus, 'exemplars');

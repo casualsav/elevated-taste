@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Cutover — install web-design-taste globally and ARCHIVE the legacy taste skills.
-# REVERSIBLE and APPROVAL-GATED: run manually only after the smoke test passes and
-# the user approves. Nothing here runs automatically.
+# Installs web-design-taste globally and archives the legacy taste skills. Reversible.
+# Run by hand only, after the smoke test passes and the user approves.
 #
 #   bash tooling/cutover.sh                     # install globally + archive legacy
 #   bash tooling/cutover.sh --restore <YYYYMMDD>   # roll back to a given archive
@@ -29,15 +28,13 @@ echo "Cutover — taste repo: $REPO"
 ARCHIVE="$SKILLS/_archived-taste-$STAMP"
 mkdir -p "$ARCHIVE"
 
-# 1) Archive legacy skills (reversible move, never delete)
 for s in "${LEGACY[@]}"; do
   if [ -d "$SKILLS/$s" ]; then mv "$SKILLS/$s" "$ARCHIVE/$s" && echo "  archived $s -> $ARCHIVE/$s"; fi
 done
 
-# 2) Install the skill globally
 rm -rf "$SKILLS/web-design-taste"
 cp -R "$REPO/.claude/skills/web-design-taste" "$SKILLS/web-design-taste"
-# Point the installed skill at this repo's corpus (paths in SKILL.md resolve here)
+# The paths in SKILL.md resolve through this file.
 echo "$REPO" > "$SKILLS/web-design-taste/REPO_PATH.txt"
 echo "  installed web-design-taste -> $SKILLS/web-design-taste (corpus at $REPO, see REPO_PATH.txt)"
 

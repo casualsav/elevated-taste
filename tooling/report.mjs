@@ -1,20 +1,10 @@
 #!/usr/bin/env node
 /**
- * report.mjs — Phase 3 Telegram run digest.
- *
- * After a weekly evolve run, send the user a digest: each site that passed the gate and landed on
- * main (source link + commit), and each one held in a PR labelled `hold` because it failed.
- * Fails open: no secrets / dry mode → prints instead.
- *
- * Secrets (environment ONLY — evolve.config.json is committed, never read for secrets):
- * TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+ * Telegram digest of an evolve run: what landed and what is held. Without secrets it prints instead.
+ * TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID come from the environment only: evolve.config.json is committed.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(HERE, '..');
 
 export function buildSummary({ results = [], skipped = [], coverage = [], degraded = [] } = {}) {
   const landed = results.filter((r) => r.landed);

@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// Capture desktop + mobile screenshots and a raw computed-style profile from the
-// ACTUAL exemplar sites, for private reference. Robots-aware, graceful per-URL.
+// Captures desktop and mobile screenshots, the page's code and a computed-style profile of a site, for
+// private reference. Robots-aware.
 //
-//   node tooling/capture.mjs --url https://linear.app --slug linear --corpus production
-//   node tooling/capture.mjs --corpus production --limit 4   # reads sources.json
+// node tooling/capture.mjs --url https://linear.app --slug linear --corpus production
+// node tooling/capture.mjs --corpus production --limit 4   # reads sources.json
 //
-// Screenshots -> corpus/<corpus>/screenshots/<slug>/{desktop,mobile}.png
-// Raw style profile -> raw/<slug>.json  (normalized later, during distillation)
+// Writes corpus/<corpus>/screenshots/<slug>/ and raw/<slug>.{json,html,css}, all git-ignored.
 
 import { chromium, devices } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -39,9 +38,7 @@ function parseArgs(argv) {
   return a;
 }
 
-// Scroll through the page to trigger lazy/intro reveals, then return to top.
-// Heavy WebGL-intro sites fire `networkidle` mid-preloader; --settle + this
-// scroll lets the real content paint before the screenshot.
+// Heavy WebGL-intro sites fire `networkidle` mid-preloader; the scroll lets the real content paint.
 async function autoScroll(page, steps = 8, dy = 1200, pause = 350) {
   for (let i = 0; i < steps; i++) {
     await page.evaluate((y) => window.scrollBy(0, y), dy);
@@ -55,8 +52,7 @@ const slugify = (s) =>
   s.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 
-// In-page computed-style sampler. Returns top-K frequent values per property +
-// page meta. Approximate by design; distillation normalizes it (see ARCHITECTURE).
+// Approximate by design; distillation normalizes it.
 async function profilePage(page) {
   return page.evaluate(() => {
     const tally = {};
@@ -103,9 +99,7 @@ async function profilePage(page) {
   });
 }
 
-// Pull the page's ACTUAL source code (not just pixels): full rendered outerHTML
-// + every stylesheet's text — same-origin via cssRules, cross-origin re-fetched.
-// Written to raw/<slug>.{html,css} (git-ignored) for the distiller to read.
+// Same-origin stylesheets are read via cssRules, cross-origin ones fetched again.
 async function capturePageCode(page) {
   const out = await page.evaluate(async () => {
     const CAP = 4_000_000; // ~4MB ceiling per file
@@ -113,7 +107,7 @@ async function capturePageCode(page) {
     let css = '', sheets = 0;
     for (const ss of Array.from(document.styleSheets)) {
       let rules = null;
-      try { rules = ss.cssRules; } catch (e) { rules = null; } // cross-origin throws
+      try { rules = ss.cssRules; } catch { rules = null; } // cross-origin throws
       if (rules) {
         css += `\n/* === ${ss.href || 'inline <style>'} === */\n`;
         for (const r of Array.from(rules)) css += r.cssText + '\n';
@@ -123,7 +117,7 @@ async function capturePageCode(page) {
           const t = await (await fetch(ss.href)).text();
           css += `\n/* === ${ss.href} (fetched) === */\n${t}\n`;
           sheets++;
-        } catch (e) { /* CORS-blocked; skip */ }
+        } catch { /* CORS-blocked; skip */ }
       }
       if (css.length > CAP) { css = css.slice(0, CAP); break; }
     }
@@ -133,7 +127,7 @@ async function capturePageCode(page) {
 }
 
 async function captureOne(browser, { url, slug, corpus }, opts = {}) {
-  const captureErrors = []; // which sub-captures failed; consumed by evolve's capture gate
+  const captureErrors = []; // read by evolve's capture gate
   const settle = opts.settle ?? 1500;
   if (!(await urlAllowed(url, UA))) { console.warn(`  [robots] skip ${url}`); return null; }
   const shotDir = join(ROOT, 'corpus', corpus, 'screenshots', slug);
@@ -145,9 +139,8 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
   let code = null;
   let craft = null, deskCraft = null, mobCraft = null, states = null;
   let arch = null;
-  // desktop
   const dctx = await browser.newContext({ userAgent: UA, viewport: { width: 1440, height: 900 } });
-  if (opts.motion !== false) await dctx.addInitScript(PROBE_INIT); // wrap APIs before page scripts run
+  if (opts.motion !== false) await dctx.addInitScript(PROBE_INIT); // wraps the APIs before page scripts run
   try {
     const dpage = await dctx.newPage();
     await dpage.goto(url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => dpage.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }));
@@ -162,7 +155,7 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
     }
     if (opts.motion !== false) {
       try {
-        motion = await captureMotion({ browser, page: dpage, url, slug, shotDir, viewport: { width: 1440, height: 900 }, UA, stops: opts.stops ?? 11, frames: opts.frames !== false });
+        motion = await captureMotion({ browser, page: dpage, url, shotDir, viewport: { width: 1440, height: 900 }, UA, stops: opts.stops ?? 11, frames: opts.frames !== false });
       } catch (e) { captureErrors.push({ stage: 'motion', message: e.message }); console.warn(`  motion failed ${url}: ${e.message}`); }
     }
     if (opts.craft !== false) {
@@ -172,7 +165,6 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
   } catch (e) { captureErrors.push({ stage: 'desktop', message: e.message }); console.warn(`  desktop failed ${url}: ${e.message}`); }
   await dctx.close();
 
-  // mobile
   const mctx = await browser.newContext({ ...devices['iPhone 13'], userAgent: UA });
   try {
     const mpage = await mctx.newPage();
@@ -195,8 +187,7 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
   if (arch) (profile ||= {}).architecture = arch;
   if (profile || captureErrors.length) {
     profile ||= {};
-    // Sub-captures fail independently and this process still exits 0. Record WHICH ones failed
-    // so the gate downstream can tell a whole capture from a hollowed-out one.
+    // This process still exits 0, so record which sub-captures failed for the gate downstream.
     if (captureErrors.length) profile.capture_errors = captureErrors;
     profile._source = { url, slug, corpus, captured_at: new Date().toISOString() };
     writeFileSync(join(ROOT, 'raw', `${slug}.json`), JSON.stringify(profile, null, 2) + '\n');
@@ -240,8 +231,8 @@ async function main() {
   const browser = await chromium.launch();
   try {
     for (const t of targets) {
-      // captureOne returns null only on a robots.txt refusal. For a single --url (evolve's
-      // call) exit non-zero with the reason last, so the run logs it instead of "outputs missing".
+      // null only on a robots.txt refusal. Exit non-zero with the reason last, so evolve logs that instead of
+      // "outputs missing".
       if (!(await captureOne(browser, t, args)) && args.url) {
         console.error(`robots.txt disallows ${t.url} for this crawler — drop it from the queue`);
         process.exitCode = 2;

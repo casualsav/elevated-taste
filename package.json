@@ -13,7 +13,7 @@
     "eval:retrieval": "node tooling/eval-retrieval.mjs",
     "test": "node --test tooling/test/*.test.mjs",
     "validate": "node tooling/validate-corpus.mjs",
-    "lint": "biome lint . && pipx run ruff==0.17.6 check . && bash tooling/lint-shell.sh",
+    "lint": "biome lint . && pipx run ruff==0.17.6 check . && bash tooling/lint-shell.sh && node tooling/lint-comments.mjs",
     "consolidate": "node tooling/consolidate-patterns.mjs",
     "render:check": "node tooling/render-patterns.mjs --check",
     "render:gallery": "node tooling/render-patterns.mjs --gallery",

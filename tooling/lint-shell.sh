@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Lints every tracked shell script. What shellcheck found when it came in is listed in
-# .shellcheck-baseline and left alone; anything new fails. `lint-shell.sh record` rewrites the list.
+# Lints every tracked shell script, except the findings listed in .shellcheck-baseline.
+# `lint-shell.sh record` rewrites that list.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 baseline=.shellcheck-baseline

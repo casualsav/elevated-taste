@@ -1,19 +1,10 @@
 /**
- * recent-donors.mjs — cross-project, cross-session memory of which exemplars recently
- * donated which layers, so the corpus's breadth actually gets sampled instead of the same
- * 2-3 "best fit by tag match" exemplars winning every build.
- *
- * Deliberately stored OUTSIDE any installer-managed path: `tooling/install.mjs --global`
- * vendors the skill into ~/.claude/skills/web-design-taste/ and re-copies it on every rerun,
- * which would silently wipe a log kept there. ~/.claude/taste-state/ is untouched by both
- * the plugin installer and tooling/install.mjs.
- *
- * Written by exemplar-preset.mjs (--out mode, the same call that writes taste.lock.json —
- * no separate step for a session to forget). Read by ui-prompt-guard.mjs to fold an
- * overuse nudge into the injected reminder, so the nudge fires on every UI prompt
- * regardless of which model is driving.
+ * Cross-project memory of which exemplars donated which layers. exemplar-preset.mjs --out writes it;
+ * build-sheet.mjs and the prompt guard read it to rotate donors.
+ * Kept in ~/.claude/taste-state/ because `install.mjs --global` re-copies the skill directory on every
+ * run and would wipe a log there.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 
@@ -25,7 +16,7 @@ export function recentDonorsPath() {
   return STATE_PATH;
 }
 
-/** Fail-open: a missing/corrupt log reads as empty history, never an error. */
+/** A missing or corrupt log reads as empty history. */
 export function readRecent() {
   try {
     const rows = JSON.parse(readFileSync(STATE_PATH, 'utf8'));
@@ -36,11 +27,8 @@ export function readRecent() {
 }
 
 /**
- * entry: { project, donors, patterns, layout? }. `donors` is the raw exemplar-preset.mjs
- * source spec list (e.g. ["ramp:color,radius", "linear:motion"]) — slugs are parsed out for
- * the overuse tally, the fields string is kept for context. `layout` (when set by
- * exemplar-preset.mjs --layout) is the chosen archetype slug — build-sheet.mjs reads it back
- * to keep archetype rotation, not just donor rotation, under recency pressure.
+ * `entry.donors` holds source specs (["ramp:color,radius", "linear:motion"]); `entry.layout` is the
+ * chosen archetype, which build-sheet.mjs rotates too.
  */
 export function appendRecent(entry) {
   const rows = readRecent();
@@ -49,7 +37,7 @@ export function appendRecent(entry) {
   try {
     mkdirSync(dirname(STATE_PATH), { recursive: true });
     writeFileSync(STATE_PATH, JSON.stringify(capped, null, 2) + '\n');
-  } catch { /* best-effort — never block a build over a memory-log write failure */ }
+  } catch { /** a failed log write never blocks a build */ }
   return capped;
 }
 
@@ -57,11 +45,7 @@ function donorSlugs(donors) {
   return (donors || []).map((d) => String(d).split(':')[0]);
 }
 
-/**
- * One short line naming donors that show up in at least `minCount` of the last `window`
- * builds — a nudge, not a rule. Returns '' when nothing is overrepresented (small history,
- * or genuinely varied history) so the caller can skip the line entirely.
- */
+/** Names donors used in at least `minCount` of the last `window` builds; '' when there are none. */
 export function overuseNudge(rows = readRecent(), { window = 10, minCount = 3 } = {}) {
   const recent = rows.slice(-window);
   if (recent.length < minCount) return '';

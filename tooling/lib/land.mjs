@@ -1,20 +1,9 @@
 /**
- * land.mjs — lands each distilled site on main in the same run, or sets it aside for a human.
- *
- * Per site: a throwaway worktree off the live base branch gets only that site's files
- * (exemplars/<slug>.md + tokens/<slug>.json + the patterns named in its frontmatter) as one
- * commit, so a bad site is one `git revert` away. The gate the old daily auto-merge job ran
- * then checks that exact post-merge state:
- *
- *   reconcile-sources && validate && render-patterns --check && build-index && eval-retrieval
- *
- * Pass → the commit is pushed straight to the base branch. Fail → the commit goes to a
- * <kind>/<date>-<slug> branch and a PR labelled `hold` carries the failing output, so the only
- * PRs that ever open are ones that need a person. Sites are gated one at a time, each on top of
- * the ones landed before it, and in isolation from the rest of the batch.
- *
- * Derived files (sources.json, corpus/index.json, tokens.css) are never committed here: the
- * reconcile step only feeds the gate, and post-merge-derivations rebuilds them after the run.
+ * Lands each distilled site on main, or sets it aside for a person.
+ * A throwaway worktree off the live base gets that site's files as one commit, so a bad site is one
+ * `git revert` away, and GATE checks that post-merge state. Pass → pushed to the base branch. Fail →
+ * a <kind>/<date>-<slug> branch and a PR labelled `hold` with the failing output.
+ * Derived files are never committed here: post-merge-derivations rebuilds them after the run.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, symlinkSync, rmSync } from 'node:fs';
@@ -25,16 +14,13 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 
-// build-index + eval-retrieval: the new site is in the index the eval reads, so a landing that
-// makes retrieval worse is held instead of breaking the next person's CI. The rebuilt index is
-// never committed here (post-merge-derivations owns it); only the site's own commit is pushed.
+// The index is rebuilt before the retrieval eval, so a landing that makes retrieval worse is held.
 export const GATE = 'node tooling/reconcile-sources.mjs && npm run validate && node tooling/render-patterns.mjs --check && node tooling/build-index.mjs && node tooling/eval-retrieval.mjs';
 
 function git(args, cwd = ROOT) {
   return spawnSync('git', args, { cwd, encoding: 'utf8' });
 }
 
-/** that exemplar's files: exemplar + tokens + the patterns named in its frontmatter. */
 function exemplarFiles(corpus, slug) {
   const files = [`corpus/${corpus}/exemplars/${slug}.md`, `corpus/${corpus}/tokens/${slug}.json`];
   try {
@@ -50,8 +36,8 @@ function tail(s, n = 60) {
 }
 
 /**
- * Land or hold each distilled candidate. Returns the input array, each augmented with
- * `landed: { sha, url }`, `pr: { url, branch, reason }` (held), or `error`.
+ * Returns the input array, each item with `landed: { sha, url }`, `pr: { url, branch, reason }` (held)
+ * or `error`.
  */
 export async function landOrHold(distilled, { cfg = {}, dry = false, kind = 'evolve' } = {}) {
   dry = dry || process.env.EVOLVE_PR_DRY === '1';
@@ -62,7 +48,7 @@ export async function landOrHold(distilled, { cfg = {}, dry = false, kind = 'evo
   const date = new Date().toISOString().slice(0, 10);
   const repoSlug = process.env.GITHUB_REPOSITORY || null;
   const out = [];
-  // Log at the point of failure so every caller sees it, not only the one that prints `.error`.
+  // Logged here so every caller shows it, not only one that prints `.error`.
   const fail = (c, msg) => { console.error(`  land: ${c.slug} — ${msg}`); out.push({ ...c, error: msg }); };
 
   if (dry) {
@@ -78,7 +64,7 @@ export async function landOrHold(distilled, { cfg = {}, dry = false, kind = 'evo
     if (files.length < 2) { fail(c, 'distilled files missing on disk'); continue; }
     const title = `${verb}: ${c.slug} (${c.corpus})`;
 
-    // Re-fetch per site: each one is gated on top of whatever the previous site landed.
+    // Fetched per site: each one is gated on top of whatever the previous site landed.
     let r = git(['fetch', '-q', 'origin', base]);
     if (r.status !== 0) { fail(c, `fetch ${base} failed: ${tail(r.stderr, 3)}`); continue; }
     const wt = mkdtempSync(join(tmpdir(), `land-${c.slug}-`));
@@ -112,7 +98,6 @@ export async function landOrHold(distilled, { cfg = {}, dry = false, kind = 'evo
         reason = `\`${GATE}\` failed on this change merged onto \`${base}\`:\n\n\`\`\`\n${tail(`${g.stdout || ''}\n${g.stderr || ''}`)}\n\`\`\``;
       }
 
-      // Held: the commit goes to its own branch and a PR labelled `hold` asks for a person.
       // Never force: a same-day re-run must not overwrite fixes a person pushed to an earlier hold branch.
       let branch = `${kind}/${date}-${c.slug}`;
       r = git(['push', '-q', 'origin', `HEAD:refs/heads/${branch}`], wt);
@@ -129,7 +114,7 @@ export async function landOrHold(distilled, { cfg = {}, dry = false, kind = 'evo
         `Generated by tooling/${kind}.mjs`,
       ].join('\n');
       const gh = (args) => spawnSync('gh', args, { cwd: ROOT, encoding: 'utf8' });
-      // `--label` fails the whole create when the label is missing, so make sure it exists first.
+      // `--label` fails the whole create when the label is missing.
       gh(['label', 'create', 'hold', '--color', 'B60205', '--description', 'Failed the evolve gate; needs a person']);
       r = gh(['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', body, '--label', 'hold']);
       if (r.status !== 0) { fail(c, `not landed; branch ${branch} pushed, but gh pr create failed: ${tail(r.stderr, 3)}`); continue; }

@@ -1,14 +1,9 @@
 name: refresh
-# Monthly staleness pass (docs: tooling/refresh.mjs) — re-captures the N oldest exemplars,
-# reports dead sites, re-distills drifted ones and lands each that passes the gate on main in the
-# same run (a failing one opens a refresh/<date>-<slug> PR labelled hold, as evolve does).
-# Captures stay on the ephemeral runner and are never pushed; drift is judged against each site's
-# fingerprint in corpus/fingerprints.json instead, which the run updates on main. Self-upgrading
-# means CURRENT, not just bigger.
+# Monthly staleness pass: tooling/refresh.mjs. Captures stay on the runner and are never pushed.
 
 on:
   schedule:
-    - cron: '0 10 5 * *' # 5th of each month, 10:00 UTC (off the Monday evolve cadence)
+    - cron: '0 10 5 * *' # 5th of each month, 10:00 UTC
   workflow_dispatch:
     inputs:
       limit:
@@ -17,7 +12,7 @@ on:
         default: '3'
 
 concurrency:
-  group: evolve # both land on main — never overlap with an evolve run
+  group: evolve # both land on main, so they must not overlap
   cancel-in-progress: false
 
 permissions:
@@ -42,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm install -g @anthropic-ai/claude-code
-      - run: pip install --quiet pillow # tooling/dhash.py (drift)
+      - run: pip install --quiet pillow # for tooling/dhash.py
 
       - name: Configure git author
         run: |

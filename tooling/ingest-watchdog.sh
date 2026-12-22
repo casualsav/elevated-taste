@@ -1,36 +1,19 @@
 #!/usr/bin/env bash
-# ingest-watchdog.sh — page the owner when a taste repo's weekly `ingest`
-# workflow breaks or stops running.
-#
-# The ingest runs live in GitHub Actions on the subscription OAuth token. A
-# failing scheduled run is invisible there: nobody opens the Actions tab, so
-# launch-taste rotted for four weeks (2026-07-20 → 2026-08-11) before anyone
-# noticed. This is the loud channel — it reaches Telegram.
-#
-# A green conclusion is not proof of output, so the inbox/ artifact is watched
-# too: launch-taste's 2026-07-13 run reported success while the SDK returned
-# is_error with a $0, one-turn 401, and later runs researched fine but could not
-# open their PR. Both modes look healthy from the conclusion alone.
-#
+# Pages the owner when a taste repo's weekly `ingest` workflow breaks, stops running, or stays green
+# while producing nothing: a failed scheduled run is invisible unless someone opens the Actions tab,
+# and a run can report success without filing anything.
 #   bash tooling/ingest-watchdog.sh [--dry-run]
-#
 # Cron (daily 09:20 local):
 #   20 9 * * * <this repo>/tooling/ingest-watchdog.sh >> <this repo>/.cache/ingest-watchdog.log 2>&1
-#
-# Repos are discovered, not hardcoded: any casualsav repo carrying
-# .github/workflows/ingest.yml is watched, so a new taste repo needs no edit here.
 set -uo pipefail
 
-# cron's default PATH is /usr/bin:/bin, which has no `tg` — without this the
-# watchdog would run, find problems, and fail silently at the paging step.
+# cron's default PATH has no `tg`, so the paging step would fail silently.
 export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
 command -v tg >/dev/null || { echo "$(date -uIs) FATAL: tg not on PATH — cannot page"; exit 1; }
 
 OWNER=casualsav
-STALE_DAYS=9          # weekly cron + GitHub's scheduling jitter; 9d means a run was genuinely missed
-INBOX_STALE_DAYS=21   # three weekly runs: one may legitimately find nothing worth filing,
-                      # and a clean run's PR can sit unmerged for days (copywriting-taste
-                      # was 13d dry on 2026-08-17 with a healthy pipeline and PR #6 open)
+STALE_DAYS=9          # weekly cron plus GitHub's scheduling jitter
+INBOX_STALE_DAYS=21   # a run may find nothing worth filing, and its PR can sit unmerged for days
 REPAGE_DAYS=6         # while an unchanged problem persists, re-page at most this often
 STATE_DIR="${HOME}/.local/state/taste-ingest-watchdog"
 STATE="${STATE_DIR}/last-alert"
@@ -47,7 +30,6 @@ repos=$(gh repo list "$OWNER" --limit 200 --json name -q '.[].name') || {
 for r in $repos; do
   gh api "repos/$OWNER/$r/contents/.github/workflows/ingest.yml" >/dev/null 2>&1 || continue
 
-  # Newest run of the ingest workflow, and the newest SUCCESSFUL one.
   last=$(gh run list -R "$OWNER/$r" --workflow=ingest.yml --limit 1 \
            --json conclusion,status,createdAt,url -q '.[0] | "\(.conclusion // .status)\t\(.createdAt)\t\(.url)"' 2>/dev/null)
   if [ -z "$last" ]; then
@@ -74,9 +56,8 @@ for r in $repos; do
     continue
   fi
 
-  # The runs are green — did any of them actually produce anything? Commits, not
-  # files: promoting an item out of inbox/ is a commit too, so a curated-clean
-  # inbox still reads as alive.
+  # Commits, not files: promoting an item out of inbox/ is a commit too, so an emptied inbox
+  # still reads as alive.
   inbox_at=$(gh api "repos/$OWNER/$r/commits?path=inbox&per_page=1" \
                -q '.[0].commit.committer.date' 2>/dev/null)
   if [ -z "$inbox_at" ] || [ "$inbox_at" = "null" ]; then
@@ -96,7 +77,6 @@ fi
 
 echo "$(date -uIs) ALERT"; printf '%s' "$alerts"
 
-# Page on a changed problem set, or once every REPAGE_DAYS while it is unchanged.
 fingerprint=$(printf '%s' "$alerts" | md5sum | cut -d' ' -f1)
 prev_fp=""; prev_at=0
 [ -f "$STATE" ] && { prev_fp=$(sed -n 1p "$STATE"); prev_at=$(sed -n 2p "$STATE"); }

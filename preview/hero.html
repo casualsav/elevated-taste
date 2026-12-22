@@ -6,17 +6,9 @@
   <title>Verdigris — design &amp; commerce studio</title>
 
   <!--
-    Corpus: expressive · Direction: expressive (dark gallery register)
-    Backbone pattern: split-stage-hero (buildinamsterdam) — left speaks, right performs.
-      Realized as inset-canvas-stage (lusion) + edge-bleed-wordmark, because a dark
-      register makes a black/paper value-split band weak; the framed plate + glow
-      carries the "performs" zone instead.
-    Type: staggered-display-headline (14islands), single weight, scale-only hierarchy,
-      size-scaled negative tracking. Voice: serif-italic-counterpoint (exoape).
-    Chrome: monospace-hud-chrome corner metadata. Color: monochrome chrome, one
-      rationed accent spent as a single glow on one object. Motion: one easing token,
-      long reveal for the brand moment, gated by prefers-reduced-motion.
-    Tokens: /tokens/tokens.expressive.css (built via `node tokens/build.mjs --preset=expressive`).
+    Expressive corpus. Patterns: split-stage-hero (buildinamsterdam), inset-canvas-stage (lusion),
+    edge-bleed-wordmark, staggered-display-headline (14islands), serif-italic-counterpoint (exoape),
+    monospace-hud-chrome.
   -->
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,9 +20,8 @@
   <link rel="stylesheet" href="/tokens/tokens.expressive.css" />
 
   <style>
-    /* Expressive override: the preset ships no display face, and the seed --font-sans
-       is Inter (a hard-fail in the expressive corpus). Rebind to a deliberate grotesque
-       and add a rationed serif for the one voice line. Everything else is var(--token). */
+    /* The preset ships no display face, and its --font-sans is Inter, a hard fail in the
+       expressive corpus. */
     :root {
       --font-sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
       --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
@@ -50,7 +41,6 @@
     }
     a { color: inherit; }
 
-    /* Fixed grain — the only blanket texture; pointer-events none, never on a scroller. */
     .grain {
       position: fixed;
       inset: 0;
@@ -61,7 +51,6 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
-    /* ---- shell: top HUD bar · split main · bottom HUD bar ---------------------- */
     .hero {
       position: relative;
       min-height: 100dvh;
@@ -99,7 +88,6 @@
     }
     .nav a:hover { color: var(--color-fg); }
 
-    /* ---- the split: speech (left) performs-as-type · stage (right) performs ---- */
     .main {
       display: grid;
       grid-template-columns: 1.08fr 0.92fr;
@@ -124,7 +112,6 @@
       color: var(--color-muted);
     }
 
-    /* single weight; rank is scale + position. negative tracking is load-bearing. */
     .display {
       margin: 0;
       padding-bottom: 0.08em;                 /* reserve descender (line-height 1.0) */
@@ -135,11 +122,10 @@
       max-width: 100%;
     }
     .display .line { display: block; }
-    .display .line--2 { padding-inline-start: 0.14em; }   /* staggered offset */
+    .display .line--2 { padding-inline-start: 0.14em; }
     .display .line--3 { padding-inline-start: 0.34em; }
-    .display .dim { color: var(--color-subtle); }         /* demote by value, not weight */
+    .display .dim { color: var(--color-subtle); }
 
-    /* one serif italic line = the human/voice note, rationed to a single paragraph */
     .lead {
       margin: 0;
       max-width: 34ch;
@@ -180,7 +166,6 @@
       outline-offset: 3px;
     }
 
-    /* ---- stage: a contained, framed canvas holding ONE loud object ------------- */
     .stage {
       position: relative;
       width: 100%;
@@ -197,7 +182,6 @@
         var(--color-bg) 100%
       );
     }
-    /* faint engineering grid floor, masked to fade at the edges */
     .stage::before {
       content: "";
       position: absolute;
@@ -211,7 +195,6 @@
       -webkit-mask-image: radial-gradient(120% 95% at 50% 38%, #000, transparent 78%);
       mask-image: radial-gradient(120% 95% at 50% 38%, #000, transparent 78%);
     }
-    /* the rationed accent: one soft glow, spent on this single object */
     .stage__glow {
       position: absolute;
       width: 56%;
@@ -222,7 +205,6 @@
       opacity: 0.55;
       pointer-events: none;
     }
-    /* edge-bleed brand mark — clipped by the frame; reads as "this continues" */
     .monogram {
       position: relative;
       z-index: 1;
@@ -259,7 +241,6 @@
       color: var(--color-subtle);
     }
 
-    /* ---- restack, don't collapse: keep both zones, speech on top -------------- */
     @media (max-width: 900px) {
       .main { grid-template-columns: 1fr; gap: var(--space-7); }
       .speech { max-width: 22ch; }
@@ -276,7 +257,6 @@
       .display .line--3 { padding-inline-start: 0.2em; }
     }
 
-    /* ---- motion: one curve, long reveal for the brand moment, fully gated ----- */
     @media (prefers-reduced-motion: no-preference) {
       .reveal { opacity: 0; transform: translateY(1.4rem); animation: rise var(--duration-slow) var(--ease-standard) both; }
       .reveal[data-d="0"] { animation-delay: 0.00s; }
@@ -297,7 +277,6 @@
   <div class="grain" aria-hidden="true"></div>
 
   <header class="hero">
-    <!-- top HUD: wordmark + primary nav -->
     <div class="bar">
       <p class="brand reveal" data-d="0">Verdigris&#174;</p>
       <nav class="nav reveal" data-d="1" aria-label="Primary">
@@ -309,7 +288,6 @@
     </div>
 
     <div class="main">
-      <!-- speech zone: type performs -->
       <div class="speech">
         <p class="eyebrow reveal" data-d="1">Independent design &amp; commerce studio</p>
         <h1 class="display reveal" data-d="2">
@@ -326,7 +304,6 @@
         </div>
       </div>
 
-      <!-- stage zone: one framed object performs -->
       <div class="stage reveal" data-d="3" role="img" aria-label="Verdigris brand mark">
         <span class="stage__glow" aria-hidden="true"></span>
         <p class="monogram" aria-hidden="true">V</p>
@@ -334,7 +311,6 @@
       </div>
     </div>
 
-    <!-- bottom HUD: real status, not decoration -->
     <div class="foot">
       <span class="reveal" data-d="5">Available for projects from August</span>
       <span class="reveal" data-d="5">&#169; 2026 Verdigris Studio</span>

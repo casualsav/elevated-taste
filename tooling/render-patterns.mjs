@@ -1,17 +1,11 @@
 #!/usr/bin/env node
 /**
- * render-patterns.mjs — render every pattern's reference implementation in a real browser.
- * The token contract proves a recipe's vars RESOLVE; this proves the recipe RUNS: no JS
- * exceptions, no console errors, no horizontal overflow at 1280 or 375 (the Stop-gate's own
- * mobile rule, applied to our own corpus).
+ * Renders every pattern's reference implementation in a real browser: no JS exceptions, no console
+ * errors, no horizontal overflow at 1280 or 375.
+ * Resource-load failures are ignored: recipes use placeholder /img paths.
  *
- *   node tooling/render-patterns.mjs --check                      # all patterns, exit 1 on failures
- *   node tooling/render-patterns.mjs --check corpus/…/foo.md      # just these files (distill vet)
- *   node tooling/render-patterns.mjs --gallery dist/patterns      # demo pages + screenshots + index
- *
- * Also exported: renderCheck(files) for the distill vet (evolve runs have Playwright).
- * Resource-load failures (missing /img placeholders) are expected in recipes and ignored;
- * only real console errors and pageerrors count.
+ * node tooling/render-patterns.mjs --check [corpus/…/foo.md]    # all patterns, or just these
+ * node tooling/render-patterns.mjs --gallery dist/patterns      # demo pages + screenshots + index
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
@@ -35,14 +29,13 @@ function fm(md) {
   return obj;
 }
 
-/** Assemble a pattern's fences into one document body (html raw, css wrapped, bash skipped). */
 function recipeBody(md) {
   const parts = [];
   for (const m of md.matchAll(/```([a-z]*)\n([\s\S]*?)```/g)) {
     const lang = m[1] || 'html';
     if (lang === 'html' || lang === '') parts.push(m[2]);
     else if (lang === 'css') parts.push(`<style>\n${m[2]}\n</style>`);
-    // bash/other fences are docs, not renderable recipe
+    // bash and other fences are docs, not a renderable recipe
   }
   return parts.join('\n').trim();
 }
@@ -78,8 +71,7 @@ function patternFiles() {
 
 async function withBrowser(fn) {
   const { chromium } = await import('playwright');
-  // CHROMIUM_PATH: escape hatch for environments whose preinstalled browser build doesn't
-  // match the pinned playwright version (CI installs its own; local dev may need this).
+  // For an environment whose preinstalled browser does not match the pinned Playwright version.
   const opts = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
   const browser = await chromium.launch(opts);
   try { return await fn(browser); } finally { await browser.close(); }
@@ -102,8 +94,8 @@ async function renderOne(page, file, tokensCss) {
   try {
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 800 });
-      // real navigation first: setContent alone reuses the window's JS realm, so a recipe's
-      // top-level `const` would collide with its previous render ("already declared")
+      // setContent alone reuses the window's JS realm, so a recipe's top-level `const` would collide with
+      // its previous render ("already declared").
       await page.goto('about:blank');
       await page.setContent(harness(body, tokensCss), { waitUntil: 'load', timeout: 15000 });
       await page.waitForTimeout(250); // let entrance JS run
@@ -121,7 +113,6 @@ async function renderOne(page, file, tokensCss) {
   return { slug, file, meta, body, problems };
 }
 
-/** Exported vet: render the given pattern files, return { ok, failures }. */
 export async function renderCheck(files) {
   const tokensCss = readFileSync(join(ROOT, 'tokens', 'tokens.css'), 'utf8');
   return withBrowser(async (browser) => {
@@ -138,7 +129,6 @@ export async function renderCheck(files) {
   });
 }
 
-// ── gallery ───────────────────────────────────────────────────────────────────
 function galleryIndex(entries) {
   const card = (e) => `      <li class="pg-card" data-corpus="${e.meta.corpus}">
         <a class="pg-shot" href="${e.slug}.html"><img loading="lazy" src="img/${e.slug}.webp" alt="${e.slug} rendered"></a>
@@ -187,7 +177,7 @@ async function buildGallery(outDir) {
     for (const file of patternFiles()) {
       const r = await renderOne(page, file, tokensCss);
       if (r.skipped) continue;
-      if (r.problems.length) { failures.push(r); continue; } // broken recipes never ship to the gallery
+      if (r.problems.length) { failures.push(r); continue; } // a broken recipe never ships to the gallery
       writeFileSync(join(outDir, `${r.slug}.html`), harness(r.body, tokensCss));
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.screenshot({ path: join(outDir, 'img', `${r.slug}.webp`), type: 'jpeg', quality: 80 }).catch(async () => {
@@ -200,7 +190,6 @@ async function buildGallery(outDir) {
   });
 }
 
-// ── CLI ───────────────────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const args = process.argv.slice(2);
   const gIdx = args.indexOf('--gallery');
