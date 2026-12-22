@@ -2,18 +2,18 @@
 
 > Promoted: taste/owner.md (owner taste profile). This note keeps the full context.
 
-**Context:** suchag.com/guide (owner's personal Cloud Server Guide), 2026-07-09. Owner is
-exploring his own style by regenerating this page against the corpus. Audience: technical
+**Context:** a setup guide on the owner's personal site, 2026-07-09. The owner is
+exploring a personal style by regenerating this page against the corpus. Audience: technical
 readers following a setup guide. Goal: "stand out as a modern guide that says: the owner
 of this page is on the cutting edge."
 
 **Result:** Approved and shipped to live ("Approved"; earlier: "I like everything, but
 let's change the font"). Nine preview iterations in one session, each delivered as a
-self-contained HTML file over Telegram. The same page redesigned the same day in the
+self-contained HTML file. The same page redesigned the same day in the
 production/editorial lane (worksinprogress donor: serif + hairlines + warm cream) was
 reverted within minutes ("I liked it better before").
 
-**Why it worked (hypothesis):** The owner's stated taste for his personal pages is
+**Why it worked (hypothesis):** The owner's stated taste for personal pages is
 spectacle-forward, not print-restraint: dark ground, one strong generative figure (dithered
 starburst, fixed, difference-blend), motion everywhere but gated (entrance stagger,
 scrollspy rail, marquee, glass), and a modern-tech type voice (one grotesk at display scale
@@ -30,9 +30,6 @@ HTML previews, never straight to live.
 Related but not filed there: funnel-cro-taste (the guide has no conversion goal; pure content).
 
 ---
-
-**Artifact:** live at https://suchag.com/guide/ (source: `~/sites/suchag.com/guide/index.html`;
-rejected editorial version preserved at `index.html.bak-20260709`).
 
 Donor lock (`taste.lock.json`): `basement:type` (grotesk display, tracking ramps with size) ·
 `urbit:space` (sticky scrollspy rail + narrow column) · `machine-consciousness:color,motion`
