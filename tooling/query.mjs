@@ -22,6 +22,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SURFACE_FOR } from './coverage.mjs';
+import { parseColor } from './design-lint.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -70,6 +71,7 @@ export const WHEN_SYNONYMS = {
   table: ['data-table'], tables: ['data-table'], 'data-table': ['data-table'], grid: ['data-table'], spreadsheet: ['data-table'], rows: ['data-table'],
   dashboard: ['dashboard'], dashboards: ['dashboard'], analytics: ['dashboard'], kpi: ['dashboard'], kpis: ['dashboard'], metrics: ['dashboard'], charts: ['dashboard'], admin: ['dashboard', 'data-table'],
   settings: ['settings'], preferences: ['settings'], toggles: ['settings', 'forms'], account: ['settings'],
+  users: ['data-table', 'settings'], members: ['data-table', 'settings'], roles: ['data-table', 'settings'], permissions: ['settings'], invites: ['settings'],
   form: ['forms'], forms: ['forms'], validation: ['forms'], fields: ['forms'], inputs: ['forms'], survey: ['forms'], 'multi-step': ['forms', 'onboarding'],
   checkout: ['checkout'], cart: ['checkout', 'ecommerce'], payment: ['checkout'], payments: ['checkout'],
   onboarding: ['onboarding'], 'first-run': ['onboarding'], welcome: ['onboarding'], setup: ['onboarding'], checklist: ['onboarding'],
@@ -81,14 +83,56 @@ export const WHEN_SYNONYMS = {
   magazine: ['editorial'], editorial: ['editorial'], 'long-read': ['editorial'], longread: ['editorial'], journalism: ['editorial'],
   shop: ['ecommerce'], store: ['ecommerce'], storefront: ['ecommerce'], ecommerce: ['ecommerce'], 'e-commerce': ['ecommerce'], product: [],
   portfolio: ['portfolio'], studio: ['portfolio', 'agency'], agency: ['agency'],
-  landing: ['landing'], homepage: ['landing'], hero: ['hero'], footer: ['footer'], nav: ['navigation'], navigation: ['navigation'],
+  landing: ['landing'], homepage: ['landing'], waitlist: ['landing'], marketing: ['product-marketing'], hero: ['hero'], footer: ['footer'], nav: ['navigation'], navigation: ['navigation'],
 };
-// A few brief words that name a tag under another word.
-export const TAG_SYNONYMS = { skincare: ['beauty', 'skincare'], cosmetics: ['beauty'], developer: ['developer', 'developer-tool', 'dev-tool', 'developer-tools', 'devtools'], dev: ['developer-tool', 'dev-tool', 'devtools'], bank: ['banking', 'fintech'], banking: ['banking', 'fintech'] };
+// Brief words that name a tag under another word: mostly the trade a page is for, so a bakery
+// finds the restaurants and a perfume shop the skincare brands.
+const TRADES = [
+  [['developer', 'developer-tool', 'dev-tool', 'developer-tools', 'devtools'], 'developer dev'],
+  [['beauty', 'skincare'], 'beauty skincare cosmetics makeup perfume perfumes fragrance fragrances cologne scent'],
+  [['food', 'restaurant'], 'food restaurant bakery cafe coffee catering recipe recipes bar'],
+  [['hospitality', 'hotel', 'travel'], 'hotel travel resort trip trips vacation'],
+  [['fitness', 'wellness', 'health'], 'fitness gym workout workouts yoga running wellness'],
+  [['healthcare', 'health', 'clinic'], 'healthcare health medical doctor doctors clinic dentist dental therapy patients'],
+  [['banking', 'fintech'], 'bank banking finance budget budgeting payroll invoices'],
+  [['investing', 'fintech'], 'investing stocks trading portfolio-tracker'],
+  [['crypto', 'web3', 'wallet'], 'crypto bitcoin wallet'],
+  [['legal', 'law-firm'], 'legal law lawyer lawyers attorney'],
+  [['education', 'courses'], 'education school course courses learning teachers students'],
+  [['news', 'journalism', 'publication'], 'news newspaper newsletter'],
+  [['retail', 'dtc'], 'fashion clothing apparel furniture'],
+  [['gaming'], 'game games gaming'],
+];
+export const TAG_SYNONYMS = Object.fromEntries(TRADES.flatMap(([tags, names]) => names.split(' ').map((w) => [w, tags])));
+
+// App screens with no category of their own. They live inside an app's navigation shell, so a
+// real shell is the nearest thing to copy from.
+const APP_WORDS = new Set('screen screens chat messages messaging conversation conversations inbox feed notifications profile calendar kanban editor player tracker tab tabs sidebar'.split(' '));
 
 /** when_to_use categories a brief implies, from WHEN_SYNONYMS (deduped, in brief order). */
 export function inferWhen(briefTokens = []) {
-  return [...new Set(briefTokens.flatMap((t) => WHEN_SYNONYMS[t] || []))];
+  const named = [...new Set(briefTokens.flatMap((t) => WHEN_SYNONYMS[t] || []))];
+  return named.length || !briefTokens.some((t) => APP_WORDS.has(t)) ? named : ['navigation'];
+}
+
+// A brief naming one of these is a public page, whatever app words sit beside it ("landing page
+// for a chat app", "pricing table").
+const SITE_JOBS = ['landing', 'product-marketing', 'hero', 'feature-section', 'footer', 'pricing', 'portfolio', 'agency', 'brand-experience', 'hero-spectacle', 'editorial', 'blog', 'changelog'];
+
+/** What a brief asks for: 'app' (a working screen), 'docs', 'site' (a public page), or null. */
+export function briefSurface(briefTokens = [], jobs = inferWhen(briefTokens)) {
+  if (jobs.some((w) => SITE_JOBS.includes(w))) return 'site';
+  if (jobs.some((w) => SURFACE_FOR[w] === 'app')) return 'app';
+  if (jobs.includes('docs')) return 'docs';
+  return briefTokens.some((t) => APP_WORDS.has(t)) ? 'app' : null;
+}
+
+/** 'dark' or 'light' from a palette's page ground; null for a mid tone or an unreadable value. */
+function ground(palette) {
+  const c = parseColor(palette?.bg);
+  if (!c) return null;
+  const mean = (c.r + c.g + c.b) / 3;
+  return mean < 80 ? 'dark' : mean > 175 ? 'light' : null;
 }
 
 const stem = (w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
@@ -97,7 +141,11 @@ const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Bo
 // ── scoring ──────────────────────────────────────────────────────────────────
 // +3 per --when in when_to_use · +3 per --layout · +2 per --direction · +2 per --tags ·
 // +3 per category the brief implies (inferWhen) that the entry's when_to_use has ·
-// +1 per brief word matching a whole tag/when_to_use/slug word, or a tag synonym ·
+// +2 for a real app screen when the brief asks for one (briefSurface) ·
+// +1 when the brief says dark or light and the page's own ground is ·
+// +1 per brief word matching a whole tag/when_to_use/slug word ·
+// +2 per brief word naming the entry's trade (TAG_SYNONYMS: "bakery" → food), +0.5 when the
+//   brief is an app screen: a trade shapes a public page, the job shapes a dashboard ·
 // +0.5 per brief word found only in the summary ·
 // -0.5 if a risky a11y flag is present (a tie-break: it never removes a matching entry).
 // Whole-word matching: "form" no longer matches "platform", nor "table" "stable".
@@ -118,7 +166,9 @@ export function scoreEntry(entry, { wantWhen = [], wantDir = [], wantTags = [], 
   // A real app screen beats a marketing page about an app when the brief is an app job: someone
   // asking for an admin dashboard wants the dashboard itself, not the product's landing page.
   const surfaceHits = [...wantWhen, ...implied].filter((w) => SURFACE_FOR[w] && SURFACE_FOR[w] === entry.surface && has(entry.when_to_use, w));
-  if (surfaceHits.length) { s += 2; why.push(`surface:${entry.surface}`); }
+  const wantsApp = briefSurface(briefTokens, [...wantWhen, ...implied]) === 'app';
+  const appScreen = wantsApp && entry.surface === 'app';
+  if (surfaceHits.length || appScreen) { s += 2; why.push(`surface:${entry.surface}`); }
 
   const labels = new Set([...(entry.tags || []), ...(entry.when_to_use || []), entry.slug || ''].flatMap((x) => [String(x).toLowerCase(), ...words(x)]));
   const tags = new Set((entry.tags || []).map((t) => String(t).toLowerCase()));
@@ -127,9 +177,12 @@ export function scoreEntry(entry, { wantWhen = [], wantDir = [], wantTags = [], 
   const soft = new Set();
   for (const tok of briefTokens) {
     if (matched.has(tok) || soft.has(tok)) continue;
-    if (labels.has(tok) || labels.has(stem(tok)) || (TAG_SYNONYMS[tok] || []).some((t) => tags.has(t))) { s += 1; matched.add(tok); }
+    if ((TAG_SYNONYMS[tok] || []).some((t) => tags.has(t))) { s += wantsApp ? 0.5 : 2; matched.add(tok); }
+    else if (labels.has(tok) || labels.has(stem(tok))) { s += 1; matched.add(tok); }
     else if (summary.has(stem(tok))) { s += 0.5; soft.add(tok); }
   }
+  const tone = ground(entry.palette);
+  if (tone && briefTokens.includes(tone)) { s += 1; why.push(`ground:${tone}`); }
   if (matched.size) why.push(`brief:${[...matched].join('+')}`);
   if (soft.size) why.push(`summary:${[...soft].join('+')}`);
 
