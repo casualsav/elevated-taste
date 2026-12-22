@@ -1,6 +1,4 @@
-// Godly — curated craft inspiration → expressive corpus.
-// Cards typically link straight to the external exemplar site, so we collect
-// outbound (non-gallery, non-social) links directly. TUNE if extraction returns 0.
+// Cards link straight to the external site, so outbound links are collected directly.
 export default {
   name: 'godly',
   corpus: 'expressive',

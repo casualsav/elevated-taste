@@ -1,21 +1,11 @@
 #!/usr/bin/env node
 /**
- * distill.mjs — Phase 3 headless distillation orchestrator.
+ * Distills one captured exemplar in a headless `claude -p` session on the subscription login, following
+ * tooling/distill-prompt.md. Writes its exemplar, its token snapshot and 1-2 patterns.
  *
- * For one captured exemplar (screenshots + raw/<slug>.json + sources.json entry) it spins up an
- * EPHEMERAL Claude Code session via `claude -p` — using the box's SUBSCRIPTION auth, no API key —
- * that follows tooling/distill-prompt.md and writes the three corpus outputs:
- *   corpus/<corpus>/exemplars/<slug>.md
- *   corpus/<corpus>/tokens/<slug>.json
- *   corpus/<corpus>/patterns/<pattern-slug>.md  (1-2)
- *
- * The headless run executes inside this repo, so the Phase-2 hooks would otherwise fire on it.
- * We run it with TASTE_GATE=off so the Stop-gate can't trap the unattended session; the orchestrator
- * vets the outputs structurally afterwards instead.
- *
- *   node tooling/distill.mjs --slug linear --corpus production --url https://linear.app
- *   node tooling/distill.mjs --slug demo --corpus production --mock        # offline stub, no claude
- *   node tooling/distill.mjs --slug demo --corpus production --print-cmd   # show the claude argv
+ * node tooling/distill.mjs --slug linear --corpus production --url https://linear.app
+ * node tooling/distill.mjs --slug demo --corpus production --mock        # offline stub, no claude
+ * node tooling/distill.mjs --slug demo --corpus production --print-cmd   # show the claude argv
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -65,10 +55,10 @@ export function buildArgs(c, { model = MODEL, effort = EFFORT } = {}) {
     '-p', buildPrompt(c),
     '--model', model,
     '--effort', effort,
-    '--permission-mode', 'acceptEdits', // auto-accept file writes; read/glob/grep are already allowed
-    '--no-session-persistence',         // temporary/ephemeral CC session
-    // no --add-dir: the session runs with cwd set to a throwaway git worktree (see runSandboxed)
-    // and must not be granted the real checkout — raw/<slug>.html is attacker-controlled input.
+    '--permission-mode', 'acceptEdits',
+    '--no-session-persistence',
+    // No --add-dir: raw/<slug>.html is attacker-controlled input, so the session must not reach the real
+    // checkout.
   ];
 }
 
@@ -89,9 +79,8 @@ function fmField(md, key) {
 const hostOf = (u) => { try { return new URL(/^[a-z]+:\/\//.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch { return null; } };
 
 /**
- * Vet the distilled outputs: structure (frontmatter, valid JSON, non-trivial) PLUS semantics —
- * frontmatter identity must match the candidate, every cited pattern file must exist, and mock
- * stubs are rejected unless explicitly allowed (CLI --mock pipeline tests only, never evolve).
+ * Structure, plus identity: the frontmatter must match the candidate and every cited pattern must exist.
+ * Mock stubs pass only with allowMock.
  */
 export function verifyOutputs(c, { allowMock = false } = {}) {
   const p = outPaths(c);
@@ -131,10 +120,8 @@ export function verifyOutputs(c, { allowMock = false } = {}) {
 }
 
 /**
- * Run the headless session inside a throwaway git worktree and copy back ONLY the allowlisted
- * outputs. The prompt embeds raw/<slug>.html — arbitrary web content — so the session must be
- * treated as injectable: nothing it writes lands in the real checkout except the three expected
- * corpus outputs (and new pattern files); everything else is logged and discarded.
+ * raw/<slug>.html is arbitrary web content, so the session is treated as injectable: it runs in a
+ * throwaway worktree and only the allowlisted outputs are copied back.
  */
 function runSandboxed(c, args, env) {
   const parent = mkdtempSync(join(tmpdir(), `distill-${c.slug}-`));
@@ -142,7 +129,6 @@ function runSandboxed(c, args, env) {
   const add = spawnSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
   if (add.status !== 0) { rmSync(parent, { recursive: true, force: true }); return { launched: false, error: `worktree add failed: ${(add.stderr || '').slice(-200)}` }; }
   try {
-    // stage the git-ignored evidence the session reads
     for (const ext of ['json', 'html', 'css']) {
       const f = join(ROOT, 'raw', `${c.slug}.${ext}`);
       if (existsSync(f)) { mkdirSync(join(wt, 'raw'), { recursive: true }); cpSync(f, join(wt, 'raw', `${c.slug}.${ext}`)); }
@@ -191,11 +177,7 @@ function mockWrite(c) {
   writeFileSync(join(p.patternsDir, `${c.slug}-mock.md`), `# ${c.slug} mock pattern\n\nStub.\n`);
 }
 
-/**
- * Distill one candidate. Returns true on a verified write.
- *   opts.mock     — write stub outputs instead of calling claude (offline test)
- *   opts.printCmd — print the claude argv and return true without running
- */
+/** opts.mock writes stub outputs instead of calling claude; opts.printCmd prints the argv and returns true. */
 export async function distillCandidate(c, opts = {}) {
   if (!c?.slug || !c?.corpus) { console.error('distill: candidate needs slug + corpus'); return false; }
 
@@ -205,24 +187,21 @@ export async function distillCandidate(c, opts = {}) {
   }
   if (opts.mock || process.env.MOCK_DISTILL === '1') {
     mockWrite(c);
-    // Only an EXPLICIT --mock (pipeline test) may pass the vet; a stray MOCK_DISTILL=1 in the
-    // environment must never let a stub through evolve to a PR.
+    // MOCK_DISTILL=1 in the environment must not let a stub through evolve.
     const v = verifyOutputs(c, { allowMock: opts.mock === true });
     console.log(`[mock] ${c.slug}: ${v.ok ? 'outputs written + verified' : 'FAILED ' + v.reasons.join(', ')}`);
     return v.ok;
   }
 
   const args = buildArgs(c, opts);
-  const env = { ...process.env, TASTE_GATE: 'off' }; // don't let the repo hooks trap the headless run
+  const env = { ...process.env, TASTE_GATE: 'off' }; // the repo's own hooks would trap the headless run
   const sb = runSandboxed(c, args, env);
   if (!sb.launched) { console.error(`distill: ${sb.error}`); return false; }
 
   const v = verifyOutputs(c);
   if (!v.ok) { console.error(`distill: ${c.slug} produced invalid output — ${v.reasons.join(', ')}`); return false; }
 
-  // render gate: every NEW pattern recipe must actually run (no JS errors, no 1280/375
-  // overflow) before it can reach a PR. Infra failure (no Playwright) fails open with a
-  // warning — the structural vet already passed and CI re-checks.
+  // Without Playwright this passes with a warning: the structural vet already passed and CI renders again.
   const newPatterns = (sb.files || []).filter((f) => f.includes('/patterns/')).map((f) => join(ROOT, f));
   if (newPatterns.length) {
     try {
@@ -241,7 +220,6 @@ export async function distillCandidate(c, opts = {}) {
   return true;
 }
 
-// ── CLI ──────────────────────────────────────────────────────────────────────
 if (resolve(process.argv[1] || '') === resolve(fileURLToPath(import.meta.url))) {
   const a = { };
   for (let i = 2; i < process.argv.length; i++) {

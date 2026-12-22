@@ -1,7 +1,5 @@
-// Awwwards — jury-scored craft → expressive corpus.
-// Detail pages live at /sites/<slug>. robots disallows /gallery/, /search-websites,
-// /inspiration/search, /tag/ — we harvest only the Sites-of-the-Day listing.
-// Selectors are best-effort; TUNE detailPattern/listings if extraction returns 0.
+// Detail pages live at /sites/<slug>. robots.txt disallows /gallery/, /search-websites,
+// /inspiration/search and /tag/, so only the Sites-of-the-Day listing is harvested.
 export default {
   name: 'awwwards',
   corpus: 'expressive',

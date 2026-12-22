@@ -1,5 +1,3 @@
-// SiteInspire — curated web design (filter to app/SaaS/product/editorial) → production corpus.
-// Detail pages under /websites/<id>-<slug>. TUNE if extraction returns 0.
 export default {
   name: 'siteinspire',
   corpus: 'production',

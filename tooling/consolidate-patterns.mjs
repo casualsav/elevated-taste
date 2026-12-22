@@ -1,25 +1,12 @@
 #!/usr/bin/env node
 /**
- * consolidate-patterns.mjs — flag near-duplicate patterns for human merge review.
+ * Scores pattern pairs for near-duplicates and proposes merges for a person to review. Without pruning,
+ * retrieval degrades as families of near-identical recipes pile up.
+ * The default threshold is calibrated so the known duplicate families surface without a flood of
+ * false positives.
  *
- * The corpus grows ~4 sites/week and each brings 1-2 patterns; without pruning, retrieval
- * degrades as families of near-identical recipes accumulate (in-view-fade-rise /
- * scroll-reveal-in-view / in-view-scale-rise are one family already). This tool scores
- * pattern pairs on cheap structural signals and writes a PROPOSAL (proposals/, never
- * auto-applied) listing candidates worth merging.
- *
- * Similarity signals (weighted):
- *   - name token overlap (Jaccard over slug words)           x3
- *   - shared tags (Jaccard)                                  x2
- *   - same trigger (motion patterns)                         +0.5
- *   - summary word overlap (Jaccard over long words)         x2
- * Pairs scoring >= threshold (default 0.35, same corpus only) are reported — calibrated so
- * the known duplicate families (in-view reveals, feature-card grids, scrollytelling pins)
- * surface without drowning review in false positives.
- *
- *   node tooling/consolidate-patterns.mjs                 # print candidates
- *   node tooling/consolidate-patterns.mjs --propose       # also write proposals/<date>-pattern-consolidation.md
- *   node tooling/consolidate-patterns.mjs --threshold 0.5
+ * node tooling/consolidate-patterns.mjs [--threshold 0.5]   # print candidates
+ * node tooling/consolidate-patterns.mjs --propose           # also write a proposal to proposals/
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -87,7 +74,7 @@ const pairs = [];
 for (let i = 0; i < patterns.length; i++) {
   for (let j = i + 1; j < patterns.length; j++) {
     const a = patterns[i], b = patterns[j];
-    if (a.corpus !== b.corpus) continue; // corpora are never blended
+    if (a.corpus !== b.corpus) continue;
     const name = jaccard(a.nameTokens, b.nameTokens);
     const tags = jaccard(a.tags, b.tags);
     const words = jaccard(a.words, b.words);

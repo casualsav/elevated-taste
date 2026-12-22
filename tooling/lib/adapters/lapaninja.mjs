@@ -1,5 +1,3 @@
-// Lapa Ninja — landing-page gallery → production corpus.
-// Detail/post pages under /post/<slug>. TUNE if extraction returns 0.
 export default {
   name: 'lapaninja',
   corpus: 'production',

@@ -1,5 +1,3 @@
-// The plugin listing (.claude-plugin/) must point at files that exist, and the plugin's hook
-// copies must stand aside when a clone already wires the same hook.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,9 +27,8 @@ test('every path plugin.json names exists', () => {
   for (const rel of asList(p.agents)) assert.match(rel, /\.md$/, 'agents take files, not directories');
 });
 
-// Claude Code replaces an installed plugin only when its computed version changes. A pinned
-// `version` freezes every install; without one the version is the commit, so each site the
-// weekly run lands reaches the people who installed the plugin.
+// Claude Code replaces an installed plugin only when its version changes. Unpinned, the version is the
+// commit, so each landing reaches the people who installed it.
 test('no version is pinned, so installs follow main', () => {
   assert.equal(json('.claude-plugin/plugin.json').version, undefined);
   for (const e of json('.claude-plugin/marketplace.json').plugins) assert.equal(e.version, undefined, e.name);

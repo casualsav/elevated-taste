@@ -1,4 +1,3 @@
-# dependencies
 node_modules
 
 # tooling caches & raw capture output (private reference — not redistributed)
@@ -10,10 +9,9 @@ corpus/expressive/screenshots/*
 !corpus/production/screenshots/.gitkeep
 !corpus/expressive/screenshots/.gitkeep
 
-# hook session state (Phase 2 guardrails — design-lint scope per session)
+# hook session state
 .claude/.cache/
 
-# misc
 *.log
 .DS_Store
 

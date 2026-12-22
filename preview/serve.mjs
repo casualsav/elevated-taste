@@ -1,7 +1,5 @@
-// Zero-config static dev server for previewing token style guides and pattern
-// reference implementations. Serves the repo root so you can open the built
-// tokens.css, preview/index.html, and corpus/**/patterns/*.html directly.
-//   npm run preview   ->  http://localhost:4321/preview/
+// Static dev server at the repo root, for the token style guides and pattern pages.
+// npm run preview   ->  http://localhost:4321/preview/
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize, resolve, sep } from 'node:path';
@@ -29,9 +27,9 @@ const server = createServer(async (req, res) => {
     if (pathname === '/') pathname = '/preview/';
     if (pathname.endsWith('/')) pathname += 'index.html';
     const fp = normalize(join(ROOT, pathname));
-    // require the separator: bare startsWith(ROOT) would admit sibling dirs like ROOT + '-secrets'
+    // A bare startsWith(ROOT) would admit sibling dirs like ROOT + '-secrets'.
     if (fp !== ROOT && !fp.startsWith(ROOT + sep)) { res.writeHead(403); return res.end('forbidden'); }
-    // never serve the private captures, even on localhost
+    // The captures are private, even on localhost.
     const rel = fp.slice(ROOT.length + 1);
     if (rel === 'raw' || rel.startsWith('raw' + sep) || /(^|[\\/])screenshots([\\/]|$)/.test(rel)) { res.writeHead(403); return res.end('forbidden'); }
     const s = await stat(fp).catch(() => null);

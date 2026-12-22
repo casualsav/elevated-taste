@@ -1,17 +1,11 @@
 #!/usr/bin/env node
 /**
- * reflect.mjs — Phase 3 post-build reflection.
+ * Looks at a finished build and writes a proposal of corpus edits to proposals/. Never edits the corpus.
+ * Runs `claude -p` on the subscription, with TASTE_GATE=off so the repo's hooks do not trap it.
  *
- * After a real build, look at what was actually built and propose corpus edits — a new pattern,
- * a principle refinement, or a new anti-pattern — that would have helped. It writes a *proposal*
- * to proposals/ for human review and NEVER edits the corpus itself. Like distill, it uses an
- * ephemeral subscription `claude -p` session (TASTE_GATE=off so the repo hooks don't trap it).
- *
- *   node tooling/reflect.mjs --target path/to/build.html --note "pricing page, soft direction"
- *   node tooling/reflect.mjs --target src/ --mock       # offline stub proposal
- *   node tooling/reflect.mjs --target x.html --print-cmd
- *
- * In a live session, the `/reflect` slash command (.claude/commands/reflect.md) is the ergonomic path.
+ * node tooling/reflect.mjs --target path/to/build.html --note "pricing page, soft direction"
+ * node tooling/reflect.mjs --target src/ --mock       # offline stub proposal
+ * node tooling/reflect.mjs --target x.html --print-cmd
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';

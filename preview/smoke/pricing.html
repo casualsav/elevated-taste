@@ -23,7 +23,6 @@
       text-rendering: optimizeLegibility;
     }
 
-    /* ---- visually-hidden, but available to assistive tech ---- */
     .sr-only {
       position: absolute;
       width: 1px; height: 1px;
@@ -34,18 +33,12 @@
       border: 0;
     }
 
-    /* ---- consistent focus affordance, palette-tuned ---- */
     :where(a, button, [role="switch"]):focus-visible {
       outline: 2px solid var(--color-focus);
       outline-offset: 2px;
       border-radius: var(--radius-sm);
     }
 
-    /* =====================================================================
-       SECTION SHELL
-       Whitespace is the separator (principle: Space & rhythm). Large macro
-       voids around a 1280px capped column; no per-section background box.
-       ===================================================================== */
     .pricing {
       max-width: var(--container-xl);
       margin-inline: auto;
@@ -63,7 +56,6 @@
       gap: var(--space-4);
     }
 
-    /* mono eyebrow = the "metadata" register (pattern: mono-label-metadata) */
     .eyebrow {
       font-family: var(--font-mono);
       font-size: var(--text-xs);
@@ -73,8 +65,6 @@
       margin: 0;
     }
 
-    /* two-tone headline: ink lead + muted continuation, one size, one weight
-       (pattern: two-tone-headline). Scale does the hierarchy, not weight. */
     .pricing__title {
       margin: 0;
       font-size: var(--text-4xl);
@@ -86,11 +76,6 @@
     }
     .pricing__title .detail { color: var(--color-muted); }
 
-    /* ---------------------------------------------------------------------
-       BILLING TOGGLE  -  real switch semantics (role=switch + aria-checked)
-       Light accent / ink track: thumb is the bg colour so the control reads
-       as a single calm object. Animates transform only, gated below.
-       --------------------------------------------------------------------- */
     .billing {
       display: inline-flex;
       align-items: center;
@@ -133,7 +118,6 @@
       transform: translateX(1.375rem);
     }
 
-    /* the annual saving sits next to the switch as a real, concrete number */
     .billing__save {
       font-family: var(--font-mono);
       font-size: var(--text-xs);
@@ -145,12 +129,6 @@
       padding: var(--space-1) var(--space-3);
     }
 
-    /* =====================================================================
-       TIER GRID  -  uniform hairline-bordered shell (ramp / teak): structure
-       from 1px borders + whitespace, near-zero shadow. NOT three identical
-       cards: the middle tier inverts to ink (round: section-scoped inversion)
-       to mark "recommended" with the single accent, no second hue.
-       ===================================================================== */
     .tiers {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -169,12 +147,11 @@
       border-radius: var(--radius-xl);
     }
 
-    /* the highlighted, recommended tier */
     .tier--featured {
       background: var(--color-fg);
       border-color: var(--color-fg);
       color: var(--color-bg);
-      box-shadow: var(--shadow-lg); /* the one element allowed to "float" */
+      box-shadow: var(--shadow-lg);
     }
 
     .tier__top {
@@ -198,7 +175,6 @@
     }
     .tier--featured .tier__name { color: var(--color-subtle); }
 
-    /* the recommended badge - mono, outlined, inherits the inverted ink */
     .tier__badge {
       font-family: var(--font-mono);
       font-size: var(--text-xs);
@@ -220,7 +196,6 @@
     }
     .tier--featured .tier__pitch { color: var(--color-subtle); }
 
-    /* price: the one big number. Scale carries it; mono = "a live figure". */
     .price {
       display: flex;
       align-items: baseline;
@@ -249,7 +224,6 @@
     }
     .tier--featured .price__note { color: var(--color-subtle); }
 
-    /* ---- CTA: one primary action per tier, AA contrast both themes ---- */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -265,13 +239,11 @@
       cursor: pointer;
       border: 1px solid transparent;
     }
-    /* solid ink CTA on light cards */
     .btn--primary {
       background: var(--color-fg);
       color: var(--color-bg);
       border-color: var(--color-fg);
     }
-    /* quiet, hairline CTA on light cards (secondary tiers de-emphasised) */
     .btn--ghost {
       background: transparent;
       color: var(--color-fg);
@@ -285,7 +257,6 @@
       border-color: var(--color-bg);
     }
 
-    /* ---- feature list: one hairline divider above it, no row borders ---- */
     .features {
       list-style: none;
       margin: 0;
@@ -313,7 +284,6 @@
     }
     .tier--featured .feature { color: var(--color-surface); }
 
-    /* check mark - inline SVG primitive, currentColor, consistent stroke */
     .feature svg {
       flex: none;
       margin-top: 0.15em;
@@ -339,10 +309,6 @@
       text-decoration-thickness: 1px;
     }
 
-    /* ---------------------------------------------------------------------
-       MOTION  -  feedback only, transform/opacity only, fully gated.
-       Resting state lives in the DOM; this block only adds it back.
-       --------------------------------------------------------------------- */
     @media (prefers-reduced-motion: no-preference) {
       .tier {
         transition: transform var(--duration-base) var(--ease-standard),
@@ -359,12 +325,8 @@
       .btn:active { transform: translateY(1px); }
     }
 
-    /* ---------------------------------------------------------------------
-       RESPONSIVE  -  collapse to one column, type voices intact.
-       --------------------------------------------------------------------- */
     @media (max-width: 64rem) {
       .tiers { grid-template-columns: 1fr; max-width: 30rem; margin-inline: auto; gap: var(--space-5); }
-      /* on stacked layout the featured tier sits between the others naturally */
     }
     @media (max-width: 40rem) {
       .pricing { padding-block: var(--space-9) var(--space-8); }
@@ -383,8 +345,6 @@
           <span class="detail">No platform fee, no per-contact tax.</span>
         </h1>
 
-        <!-- Billing period control: real switch semantics + visible labels.
-             The labels are also the accessible context for the switch. -->
         <div class="billing">
           <span class="billing__opt" id="lbl-monthly" data-active="true">Monthly</span>
           <button
@@ -403,7 +363,6 @@
       </div>
 
       <div class="tiers">
-        <!-- ===================== TIER 1 ===================== -->
         <article class="tier" aria-labelledby="tier-hobby">
           <div class="tier__top">
             <div class="tier__row">
@@ -443,7 +402,6 @@
           </ul>
         </article>
 
-        <!-- ===================== TIER 2 (recommended) ===================== -->
         <article class="tier tier--featured" aria-labelledby="tier-team">
           <div class="tier__top">
             <div class="tier__row">
@@ -484,7 +442,6 @@
           </ul>
         </article>
 
-        <!-- ===================== TIER 3 ===================== -->
         <article class="tier" aria-labelledby="tier-scale">
           <div class="tier__top">
             <div class="tier__row">

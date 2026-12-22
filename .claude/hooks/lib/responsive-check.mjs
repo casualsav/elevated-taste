@@ -1,23 +1,8 @@
 /**
- * Headless mobile-overflow check — the runtime half of Phase-2 guardrail #3.
- *
- * The design-lint is static (it reads file text); it cannot see a layout that
- * smushes or clips on a narrow screen. This renders each standalone HTML file
- * touched this session in headless Chromium at a mobile width and asserts there
- * is no horizontal overflow (scrollWidth > clientWidth = content spilling past
- * the viewport edge — the classic mobile "smush"). The Stop-gate folds any
- * overflow into its blocking findings, so mobile is never shipped untested.
- *
- * Best-effort and FAIL-OPEN by construction — it must never trap a session:
- *   - only standalone `.html`/`.htm` files can be rendered; everything else
- *     (JSX/Vue/Svelte/etc., which need a build step) is skipped, not failed.
- *   - if Playwright or its Chromium isn't installed, it returns {ran:false}
- *     with a reason — the gate stays silent rather than blocking.
- *   - every page render is independently guarded; one bad page can't abort it.
- *   - any internal error → {ran:false}. It never throws.
- *
- * Reuses the serving shape from preview/serve.mjs (root-absolute /tokens/… refs
- * need HTTP, not file://). Disable with TASTE_RESPONSIVE=off.
+ * Renders each standalone HTML file in headless Chromium at a mobile width and reports horizontal
+ * overflow, which the static design-lint cannot see.
+ * Never throws: a missing Playwright or Chromium, or any internal error, returns { ran: false }.
+ * Served over HTTP because root-absolute /tokens/ refs do not resolve from file://.
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -36,7 +21,7 @@ const MIME = {
 
 export const isHtml = (f) => /\.html?$/i.test(f);
 
-/** Load Playwright's chromium, or null if it/its browser isn't installed (fail-open). */
+/** Playwright's chromium, or null when it or its browser is not installed. */
 export async function loadChromium() {
   let chromium;
   try { ({ chromium } = await import('playwright')); }
@@ -46,7 +31,6 @@ export async function loadChromium() {
   return { chromium, reason: null };
 }
 
-/** Serve `root` on an ephemeral loopback port; returns { origin, close }. */
 export async function serveRoot(root) {
   const server = createServer(async (req, res) => {
     try {
@@ -77,12 +61,10 @@ export async function checkResponsive(files, opts = {}) {
   const perPageMs = opts.perPageMs ?? 8000;
   const settleMs = opts.settleMs ?? 600;
   const tol = opts.tolerancePx ?? 2;
-  const budgetMs = opts.budgetMs ?? 25000; // overall ceiling so we stay well under the hook timeout
+  const budgetMs = opts.budgetMs ?? 25000; // stays under the hook timeout
   const t0 = Date.now();
 
-  // Only standalone HTML is renderable as-is. Files inside the repo are served from the
-  // repo root (root-absolute /tokens/… refs resolve); files elsewhere (e.g. ~/sites/…)
-  // are served from their own directory — skipping them let mobile overflow ship unchecked.
+  // Files outside the repo are served from their own directory, so their mobile overflow is checked too.
   const targets = (files || [])
     .map((f) => normalize(f))
     .filter((f) => isHtml(f) && existsSync(f))
@@ -94,7 +76,7 @@ export async function checkResponsive(files, opts = {}) {
   if (!chromium) return { ran: false, reason: noChromium };
 
   let browser;
-  const servers = new Map(); // root -> { origin, close }
+  const servers = new Map();
   const serverFor = async (root) => {
     if (!servers.has(root)) servers.set(root, await serveRoot(root));
     return servers.get(root);
@@ -109,7 +91,7 @@ export async function checkResponsive(files, opts = {}) {
       const url = server.origin + '/' + relative(root, file).split(sep).map(encodeURIComponent).join('/');
       checked++;
       for (const width of widths) {
-        if (Date.now() - t0 > budgetMs) break outer; // out of time → return what we have
+        if (Date.now() - t0 > budgetMs) break outer;
         let ctx;
         try {
           ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });

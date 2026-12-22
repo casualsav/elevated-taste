@@ -1,17 +1,11 @@
 #!/usr/bin/env node
 /**
- * control-bot.mjs — Phase 3.5 non-agentic Telegram control + approval bot.
+ * Telegram control bot, no LLM, answering one chat id. It edits evolve.config.json, which stays the
+ * source of truth, and shells out to evolve and gh.
+ * /approve squash-merges a held evolve/* PR; /reject closes it.
  *
- * A deterministic long-poll bot (NO LLM) that drives the self-evolving loop by editing
- * evolve.config.json and shelling out to evolve / gh. The config file is the source of truth;
- * this bot is an optional front-end. Strictly gated to one chat id (the owner).
- *
- * Commands: /status /run /pause /resume /set <key> <value> /approve [pr#] /reject [pr#] /help
- *   /approve squash-merges a held evolve/* PR (one that failed the gate); /reject closes it.
- *   Sites that pass the gate land on main without a PR (tooling/lib/land.mjs).
- *
- *   TELEGRAM_BOT_TOKEN=… TELEGRAM_CHAT_ID=… npm run bot
- *   node tooling/control-bot.mjs --check     # offline: validate config + show parsed commands, no network
+ * TELEGRAM_BOT_TOKEN=… TELEGRAM_CHAT_ID=… npm run bot
+ * node tooling/control-bot.mjs --check     # offline: validate config + show parsed commands
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -25,13 +19,10 @@ const CONFIG = join(ROOT, 'evolve.config.json');
 const loadCfg = () => { try { return JSON.parse(readFileSync(CONFIG, 'utf8')); } catch { return {}; } };
 const saveCfg = (c) => writeFileSync(CONFIG, JSON.stringify(c, null, 2) + '\n');
 
-// Secrets come from the environment ONLY (~/.config/taste/evolve.env via bot.sh / systemd).
-// No evolve.config.json fallback: that file is committed, so reading secrets from it is a
-// designed-in path to leaking the bot token into git history.
+// From the environment only: evolve.config.json is committed, so a secret there would leak into git.
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN;
 const CHAT = () => String(process.env.TELEGRAM_CHAT_ID || '');
 
-// keys the bot may edit, with coercion + validation
 const EDITABLE = {
   candidates_per_run: (v) => { const n = parseInt(v, 10); if (!(n >= 1 && n <= 20)) throw new Error('1-20'); return n; },
   capture_settle_ms: (v) => { const n = parseInt(v, 10); if (!(n >= 0 && n <= 60000)) throw new Error('0-60000'); return n; },
@@ -49,9 +40,8 @@ const fmtCfg = (c) => [
 ].join('\n');
 
 /**
- * Pure command parser. Returns { reply, cfg, action, arg }.
- *   action: 'none' | 'persist' | 'status' | 'run' | 'approve' | 'reject'
- * Side effects (write config, run evolve, gh) are performed by the caller based on `action`.
+ * Pure: the caller performs the side effects of `action`, one of
+ * 'none' | 'persist' | 'status' | 'run' | 'approve' | 'reject'.
  */
 export function applyCommand(text, cfgIn) {
   const cfg = { ...cfgIn };
@@ -84,7 +74,6 @@ export function applyCommand(text, cfgIn) {
   }
 }
 
-// ── gh helpers (PR ops) ──────────────────────────────────────────────────────
 function listEvolvePRs() {
   const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--json', 'number,headRefName,title,url,isDraft', '--limit', '30'], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) return { error: r.stderr || 'gh pr list failed' };
@@ -92,12 +81,12 @@ function listEvolvePRs() {
   catch { return { error: 'could not parse gh output' }; }
 }
 function mergePR(n) {
-  spawnSync('gh', ['pr', 'ready', String(n)], { cwd: ROOT, encoding: 'utf8' }); // evolve PRs are drafts; must be marked ready before merge
+  spawnSync('gh', ['pr', 'ready', String(n)], { cwd: ROOT, encoding: 'utf8' }); // a draft cannot be merged
   return spawnSync('gh', ['pr', 'merge', String(n), '--squash', '--delete-branch'], { cwd: ROOT, encoding: 'utf8' });
 }
 function closePR(n) { return spawnSync('gh', ['pr', 'close', String(n), '--delete-branch'], { cwd: ROOT, encoding: 'utf8' }); }
 
-/** A numbered /approve or /reject may only touch an OPEN evolve/* PR — never arbitrary PRs. */
+/** Never an arbitrary PR, only an open evolve/* one. */
 function evolvePrOnly(arg) {
   const num = parseInt(String(arg).replace('#', ''), 10);
   if (!Number.isInteger(num)) return { error: `"${arg}" is not a PR number` };
@@ -117,7 +106,6 @@ function resolvePr(arg) {
   return { number: prs[0].number, title: prs[0].title };
 }
 
-/** Apply fn (mergePR/closePR) to every open evolve PR; report which succeeded/failed. */
 function batchOp(verb, fn) {
   const { prs, error } = listEvolvePRs();
   if (error) return `Cannot ${verb}: ${error}.`;
@@ -131,7 +119,6 @@ function batchOp(verb, fn) {
   return msg;
 }
 
-// ── side-effect runner (called by the long-poll loop) ────────────────────────
 function perform(result) {
   if (result.action === 'persist') { saveCfg(result.cfg); return result.reply; }
   if (result.action === 'status') {
@@ -146,17 +133,17 @@ function perform(result) {
     return result.reply;
   }
   if (result.action === 'approve') {
-    if (result.arg && !/^all$/i.test(result.arg)) { // single PR — must be an open evolve/* PR
+    if (result.arg && !/^all$/i.test(result.arg)) {
       const { number, error } = evolvePrOnly(result.arg);
       if (error) return `Cannot approve: ${error}.`;
       const r = mergePR(number);
       return r.status === 0 ? `Merged PR #${number}. Folded into the corpus.` : `Approve of #${number} failed: ${(r.stderr || '').slice(0, 200)}`;
     }
-    return batchOp('approve', mergePR); // bare /approve or /approve all
+    return batchOp('approve', mergePR);
   }
   if (result.action === 'reject') {
-    if (/^all$/i.test(result.arg || '')) return batchOp('reject', closePR); // /reject all
-    const { number, error } = resolvePr(result.arg); // single (latest if no number)
+    if (/^all$/i.test(result.arg || '')) return batchOp('reject', closePR);
+    const { number, error } = resolvePr(result.arg);
     if (error) return `Cannot reject: ${error}.`;
     const r = closePR(number);
     return r.status === 0 ? `Closed PR #${number}.` : `Reject of #${number} failed: ${(r.stderr || '').slice(0, 200)}`;
@@ -164,7 +151,6 @@ function perform(result) {
   return result.reply;
 }
 
-// ── Telegram long-poll ───────────────────────────────────────────────────────
 async function tg(method, body) {
   const res = await fetch(`https://api.telegram.org/bot${TOKEN()}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return res.json();
@@ -183,7 +169,7 @@ async function loop() {
     for (const u of updates.result || []) {
       offset = u.update_id + 1;
       const msg = u.message; if (!msg?.text) continue;
-      if (String(msg.chat?.id) !== CHAT()) continue; // strict allowlist — ignore everyone else
+      if (String(msg.chat?.id) !== CHAT()) continue;
       try {
         const result = applyCommand(msg.text, loadCfg());
         const reply = perform(result);
@@ -193,7 +179,6 @@ async function loop() {
   }
 }
 
-// ── CLI ──────────────────────────────────────────────────────────────────────
 if (resolve(process.argv[1] || '') === resolve(fileURLToPath(import.meta.url))) {
   if (process.argv.includes('--check')) {
     const cfg = loadCfg();

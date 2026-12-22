@@ -1,25 +1,15 @@
-// Craft-capture: the structural / quality layers a screenshot throws away. Built for
-// the "top-tier" bar — fold in everything of value. Merged into raw/<slug>.json under
-// `craft`. All read-only; robots/load handled by the caller (capture.mjs).
-//
-//   responsive   — desktop↔mobile layout deltas (column collapse, type shift, nav→hamburger)
-//   type_detail  — fluid clamp(), per-size tracking, font-feature-settings, families
-//   elevation    — full box-shadow scale + gradient definitions actually used
-//   grid         — grid-template-columns + flex-band columns, gutter, container max-width
-//   a11y         — focus-visible, tap-target sizes, alt-text ratio, reduced-motion
-//   states       — focus / disabled recipes for interactive elements (Node-driven)
-//   theme        — dark-mode palette (separate prefers-color-scheme: dark context)
+// The structural layers a screenshot loses: responsive deltas, type detail, elevation, grid, a11y,
+// states and dark theme. Read-only; merged into raw/<slug>.json under `craft`.
 
 import { refuseConsent } from './lib/consent.mjs';
 
 const pickk = (obj, keys) => keys.reduce((o, k) => ((o[k] = obj[k]), o), {});
 
-// ── in-page profiler (serialized; no module-scope refs) ──
+// Runs in the browser: no module-scope identifiers.
 function craftProfileFn() {
   const css = (el) => getComputedStyle(el);
   const rank = (o, k = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, k).map(([v]) => v);
 
-  // type detail
   const families = new Set(); const trackBySize = {};
   for (const el of [...document.querySelectorAll('h1,h2,h3,p,body')].slice(0, 200)) {
     const c = css(el);
@@ -27,10 +17,10 @@ function craftProfileFn() {
     if (c.letterSpacing && c.letterSpacing !== 'normal') trackBySize[c.fontSize] = c.letterSpacing;
   }
 
-  // stylesheet scans (same-origin only; CORS sheets skipped)
+  // same-origin only; CORS sheets are skipped
   let fluidType = false, focusVisible = false, prm = false; const fontFeatures = new Set();
   for (const ss of [...document.styleSheets]) {
-    let rules; try { rules = ss.cssRules; } catch (e) { continue; }
+    let rules; try { rules = ss.cssRules; } catch { continue; }
     if (!rules) continue;
     for (const r of [...rules]) {
       try {
@@ -42,11 +32,10 @@ function craftProfileFn() {
           const fv = r.style.fontVariantNumeric; if (fv && fv !== 'normal') fontFeatures.add(fv);
         }
         if (r.type === 4 && /prefers-reduced-motion/i.test(r.conditionText || '')) prm = true;
-      } catch (e) {}
+      } catch {}
     }
   }
 
-  // elevation + gradients + grids + flex bands + container width (one sweep)
   const shadows = {}, grads = {}, gridCols = {}, flexCols = {}, gaps = {}, maxW = {};
   const vw = window.innerWidth;
   let n = 0;
@@ -56,11 +45,9 @@ function craftProfileFn() {
     if (c.boxShadow && c.boxShadow !== 'none') shadows[c.boxShadow.slice(0, 120)] = (shadows[c.boxShadow.slice(0, 120)] || 0) + 1;
     if (c.backgroundImage && /gradient\(/.test(c.backgroundImage)) grads[c.backgroundImage.slice(0, 120)] = (grads[c.backgroundImage.slice(0, 120)] || 0) + 1;
     const disp = c.display;
-    // explicit CSS grid
     if (disp === 'grid' && c.gridTemplateColumns && c.gridTemplateColumns !== 'none') {
       const cols = c.gridTemplateColumns.split(' ').filter(Boolean).length; gridCols[cols] = (gridCols[cols] || 0) + 1;
     }
-    // flex/band column structure — wide row-flex containers with a handful of visible children
     if ((disp === 'flex' || disp === 'inline-flex') && (c.flexDirection || 'row').startsWith('row')) {
       const rect = el.getBoundingClientRect();
       if (rect.width >= vw * 0.45) {
@@ -69,19 +56,17 @@ function craftProfileFn() {
         if (kids >= 2 && kids <= 12) flexCols[kids] = (flexCols[kids] || 0) + 1;
       }
     }
-    // gutter (grid or flex)
     const gap = c.columnGap && c.columnGap !== 'normal' ? c.columnGap : (c.gap && c.gap !== 'normal' ? c.gap : '');
     if (gap && /^[0-9]/.test(gap) && parseFloat(gap) > 0 && (disp === 'grid' || disp === 'flex' || disp === 'inline-flex')) {
       gaps[gap] = (gaps[gap] || 0) + 1;
     }
-    // content container max-width (skip small components + full-bleed)
+    // skips small components and full-bleed
     const mw = c.maxWidth;
     if (mw && /px$/.test(mw)) { const px = parseFloat(mw); if (px >= 480 && px <= 2000) maxW[mw] = (maxW[mw] || 0) + 1; }
   }
 
-  // a11y
   const inter = [...document.querySelectorAll('button,a,[role="button"],input,select,textarea')];
-  // Target boxes for the WCAG 2.2 target-size check (classified in Node by tapTargets()).
+  // Classified in Node by tapTargets().
   const tapBoxes = [];
   for (const b of inter) {
     const r = b.getBoundingClientRect(); const c = css(b);
@@ -95,7 +80,6 @@ function craftProfileFn() {
   const imgs = [...document.querySelectorAll('img')];
   const withAlt = imgs.filter((i) => i.hasAttribute('alt')).length;
 
-  // layout (for the responsive diff)
   const h1 = document.querySelector('h1'); const h1c = h1 ? css(h1) : null;
   const navLinks = [...document.querySelectorAll('header a,nav a')].filter((a) => {
     const r = a.getBoundingClientRect(); const c = css(a);
@@ -130,12 +114,9 @@ function craftProfileFn() {
 }
 
 /**
- * Target size per WCAG 2.2 SC 2.5.8 (AA). A target under 24×24 CSS px fails unless it is a link
- * inside a sentence (the inline exception) or no other target's centre is within 24px of its own
- * (the spacing exception, approximated centre to centre). The old probe counted every target
- * under 40px, text links included, so 113 of 143 exemplars read as risky and the flag meant
- * nothing. risky = at least 3 failing targets and over 5% of those measured; ok = none fail;
- * anything between gives no flag (the distill prompt omits a flag the evidence doesn't settle).
+ * WCAG 2.2 SC 2.5.8 (AA): https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+ * The spacing exception is approximated centre to centre. Between ok and risky there is no flag: the
+ * distill prompt omits one the evidence does not settle.
  */
 export function tapTargets(boxes = []) {
   const measured = boxes.filter((t) => !t.inline);
@@ -154,7 +135,7 @@ export async function craftProfile(page) {
   return out;
 }
 
-// focus / disabled recipes (needs real focus() from Node)
+// Needs a real focus() from Node.
 export async function captureStates(page) {
   const out = { focus: [], disabled: [] };
   const read = (el) => {
@@ -165,12 +146,12 @@ export async function captureStates(page) {
     };
   };
   let handles = [];
-  try { handles = await page.$$('button, a, input, [role="button"]'); } catch (e) { return out; }
+  try { handles = await page.$$('button, a, input, [role="button"]'); } catch { return out; }
   let tried = 0;
   for (const h of handles) {
     if (out.focus.length >= 8 || tried >= 30) break;
     tried++;
-    let box; try { box = await h.boundingBox(); } catch (e) { box = null; }
+    let box; try { box = await h.boundingBox(); } catch { box = null; }
     if (!box || box.width < 8 || box.y > 3000) continue;
     try {
       const before = await h.evaluate(read);
@@ -183,19 +164,17 @@ export async function captureStates(page) {
         out.focus.push({ el: meta.text ? `${meta.tag} ${meta.text}` : meta.tag, focus: pickk(after, changed) });
       }
       await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
-    } catch (e) {}
+    } catch {}
   }
   try {
     const dis = await page.$$('[disabled],[aria-disabled="true"]');
     if (dis[0]) out.disabled.push(await dis[0].evaluate((el) => { const c = getComputedStyle(el); return { opacity: c.opacity, bg: c.backgroundColor, color: c.color, cursor: c.cursor }; }));
-  } catch (e) {}
+  } catch {}
   return out;
 }
 
-// Dark-scheme pass: load with prefers-color-scheme: dark, decide whether the site actually
-// re-themes (body luminance), and if it does, sample a real dark palette (frequency over the
-// first ~300 elements) and save a full-page desktop-dark.png next to the light captures —
-// the dark axis of the corpus (distilled into the snapshot's `color.dark`).
+// A site counts as dark only if its body luminance changes under prefers-color-scheme: dark. The palette
+// sampled then becomes the snapshot's `color.dark`.
 export async function captureTheme(browser, url, UA, viewport, shotDir = null) {
   const out = { supportsDark: false, dark: null, error: null };
   const ctx = await browser.newContext({ userAgent: UA, viewport, colorScheme: 'dark' });
@@ -228,7 +207,7 @@ export async function captureTheme(browser, url, UA, viewport, shotDir = null) {
     const m = (out.dark.bg || '').match(/\d+/g);
     if (m) { const [r, g, b] = m.map(Number); out.supportsDark = (0.2126 * r + 0.7152 * g + 0.0722 * b) < 110; }
     if (out.supportsDark && shotDir) {
-      // settle lazy content, then shoot from the top
+      // lets lazy content settle
       for (let i = 0; i < 6; i++) { await p.evaluate((y) => window.scrollBy(0, y), 1200); await p.waitForTimeout(250); }
       await p.evaluate(() => window.scrollTo(0, 0));
       await p.waitForTimeout(400);

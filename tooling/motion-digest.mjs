@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// Aggregate the motion + craft layers across every raw/<slug>.json into a digest:
-// technique frequencies, triggers, libraries, tuned params, interaction inventory,
-// and craft signals. Feeds the technique catalog + the motion "key" (re-run as the
-// corpus grows). Reads only; prints a compact summary (no raw dumps).
-//   node tooling/motion-digest.mjs
+// Digests the motion and craft layers of every raw/<slug>.json. Feeds references/motion-key.md: re-run
+// as the corpus grows.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -36,7 +33,7 @@ let sEntrance = 0, sHover = 0, sCursor = 0;
 const perSite = [];
 
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-  let j; try { j = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { continue; }
+  let j; try { j = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
   const slug = f.replace(/\.json$/, ''); const m = j.motion, c = j.craft;
   const kc = {};
   if (m) {
@@ -78,7 +75,6 @@ console.log(`\nCRAFT /${withCraft}: dark=${dark} fluidType=${fluid} focusVisible
 console.log('TYPE FAMILIES:', JSON.stringify(rank(typeFamilies, 16)));
 console.log('FONT FEATURES:', JSON.stringify(rank(fontFeatures)));
 
-// WebGL / 3D depth layer — surface the distilled depth techniques so the motion "key" 3D section stays current on regenerate.
 const webglLibSites = perSite.filter((s) => s.libs.some((l) => /three|r3f|webgl|spline|babylon/i.test(l))).length;
 const RE3D = /webgl|canvas|3d|perspective|cube|sphere|particle|point-?cloud|shader|tumble/i;
 const SKIP3D = /canvas-(cream|tan|fade)|lavender-canvas|scroll-linked-canvas-warm/i;

@@ -1,23 +1,7 @@
 /**
- * Screenshot forcing function — the VISUAL half of the Stop-gate.
- *
- * WHY: static lint and the 375px overflow check catch mechanical tells, but they can't see
- * "this looks generic / cramped / lifeless." Nothing in the pipeline made the model actually
- * LOOK at what it shipped. At build-scale, once the mechanical checks are clean, the Stop-gate
- * captures desktop + mobile screenshots of the standalone HTML and blocks ONCE, handing the
- * PNG paths back so the model reads them (the Read tool renders images) and judges them
- * against the corpus principles/anti-patterns. Costs exactly one extra round.
- *
- * Reuses the serving + Chromium plumbing from responsive-check.mjs (same HTTP-serve shape so
- * root-absolute /tokens/… refs resolve). FAIL-OPEN by construction, exactly like that module:
- *   - only standalone .html/.htm can be rendered; capped at 3 files so the round stays cheap.
- *   - no Playwright / no Chromium → { ran:false, reason } (the gate folds it into a note, never
- *     blocks).
- *   - every capture is independently guarded; one bad page can't abort the batch.
- *   - any internal error → { ran:false }. It never throws.
- *
- * Shots land in .claude/.cache/design-shots/<basename>-<width>.png (gitignored), fullPage:false
- * (viewport only — we're judging the above-the-fold impression at each width, not a long dump).
+ * Captures desktop and mobile screenshots of standalone HTML so the Stop-gate can make the model look
+ * at what it built. Viewport only: the first impression at each width is what gets judged.
+ * Never throws: a missing Playwright or Chromium, or any internal error, returns { ran: false }.
  */
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -56,7 +40,7 @@ export async function captureShots(files, opts = {}) {
   try { await mkdir(outDir, { recursive: true }); } catch { return { ran: false, reason: 'no-outdir' }; }
 
   let browser;
-  const servers = new Map(); // root -> { origin, close }
+  const servers = new Map();
   const serverFor = async (root) => {
     if (!servers.has(root)) servers.set(root, await serveRoot(root));
     return servers.get(root);
@@ -70,7 +54,7 @@ export async function captureShots(files, opts = {}) {
       const url = server.origin + '/' + relative(root, file).split(sep).map(encodeURIComponent).join('/');
       const stem = basename(file, extname(file));
       for (const shot of SHOTS) {
-        if (Date.now() - t0 > budgetMs) break outer; // out of time → return what we have
+        if (Date.now() - t0 > budgetMs) break outer;
         let ctx;
         try {
           ctx = await browser.newContext({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: 1 });

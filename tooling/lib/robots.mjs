@@ -1,10 +1,6 @@
-// Minimal, dependency-free robots.txt fetch + parse + allow-check.
-// Honors User-agent groups, Disallow/Allow with longest-match-wins
-// (Allow breaks ties), `*` wildcards and `$` end-anchors, and Crawl-delay.
-// Conservative failure policy: a missing robots.txt (404/410) means unrestricted,
-// but a network error or any other status (401/403/5xx) means we CANNOT know the
-// policy — fetchRobots returns null, isAllowed(null, …) is false, and the failure
-// is never cached, so the harvester fails closed and retries next run.
+// robots.txt fetch and check: the longest matching rule wins and Allow breaks ties.
+// A missing file (404/410) means unrestricted. Any other failure means the policy is unknown, so it
+// disallows and is not cached: the next run tries again.
 import { cacheGet, cachePut } from './cache.mjs';
 
 export function parseRobots(text) {
@@ -23,7 +19,7 @@ export function parseRobots(text) {
     const value = line.slice(idx + 1).trim();
 
     if (field === 'user-agent') {
-      // consecutive User-agent lines (with no rules between) share one group
+      // Consecutive User-agent lines share one group.
       if (sawRuleSinceUA) { active = []; sawRuleSinceUA = false; }
       active.push(value.toLowerCase());
       ensure(value.toLowerCase());
@@ -48,10 +44,10 @@ export async function fetchRobots(origin, ua = '*') {
     try {
       const res = await fetch(url, { headers: { 'user-agent': ua }, redirect: 'follow' });
       if (res.ok) text = await res.text();
-      else if (res.status === 404 || res.status === 410) text = ''; // no robots.txt => unrestricted
-      else return null; // 401/403/5xx: policy unknowable — fail closed, do NOT cache
+      else if (res.status === 404 || res.status === 410) text = '';
+      else return null; // 401/403/5xx: policy unknown
     } catch {
-      return null; // network failure — fail closed, do NOT cache
+      return null;
     }
     cachePut(key, text);
   }
@@ -60,7 +56,7 @@ export async function fetchRobots(origin, ua = '*') {
 
 function pickGroup(robots, ua) {
   const lc = ua.toLowerCase();
-  // exact-ish: longest matching token in our UA string, else '*'
+  // the longest matching token in our UA string, else '*'
   let best = null;
   for (const key of Object.keys(robots.groups)) {
     if (key === '*') continue;
@@ -70,7 +66,6 @@ function pickGroup(robots, ua) {
 }
 
 function ruleToRegex(path) {
-  // escape regex chars except our wildcards * and end-anchor $
   let re = '';
   for (let i = 0; i < path.length; i++) {
     const c = path[i];
@@ -82,12 +77,12 @@ function ruleToRegex(path) {
 }
 
 export function isAllowed(robots, pathname, ua = '*') {
-  if (!robots) return false; // fetchRobots failed — policy unknowable, fail closed
+  if (!robots) return false;
   const group = pickGroup(robots, ua);
-  if (!group || group.rules.length === 0) return true; // nothing said => allowed
+  if (!group || group.rules.length === 0) return true;
   let best = { len: -1, allow: true };
   for (const rule of group.rules) {
-    if (rule.path === '') continue; // empty Disallow = allow all (no constraint)
+    if (rule.path === '') continue; // an empty Disallow allows everything
     if (ruleToRegex(rule.path).test(pathname)) {
       const len = rule.path.length;
       const isAllow = rule.type === 'allow';
@@ -97,13 +92,12 @@ export function isAllowed(robots, pathname, ua = '*') {
   return best.allow;
 }
 
-// Convenience: fetch robots for a URL's origin and check that exact URL.
 export async function urlAllowed(url, ua = '*') {
   try {
     const u = new URL(url);
     const robots = await fetchRobots(u.origin, ua);
     return isAllowed(robots, u.pathname + u.search, ua);
   } catch {
-    return false; // fail closed
+    return false;
   }
 }

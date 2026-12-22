@@ -1,22 +1,13 @@
 #!/usr/bin/env node
 /**
- * query.mjs — mechanical retrieval over corpus/index.json. Replaces "read the whole
- * 96k-token index to pick donors" with a scored shortlist a cheap model can act on.
+ * Scored retrieval over corpus/index.json: a shortlist instead of reading the whole index.
+ * Importing it has no side effects; build-sheet.mjs reuses the scoring.
  *
- * Scoring is simple and transparent (see below). Output is capped small; read only the
- * files it points at, then pull palette/motion/tokens from the full index entry.
- *
- *   node tooling/query.mjs --brief "dark saas dashboard with data tables" \
- *     [--corpus production|expressive|both] [--direction minimalist] \
- *     [--when dashboard,pricing] [--tags dark,saas] [--layout app-shell,dense-grid] \
- *     [--top 6] [--patterns] [--json]
- *   npm run query -- --brief "…"                     # inside the repo
- *   node query.mjs --repo /path/to/taste --brief "…" # installed skill copy
- *
- * Also importable as a library (tooling/build-sheet.mjs reuses the scoring instead of
- * forking it) — `tokenizeBrief`/`scoreEntry`/`rankEntries` are pure exports with no
- * module-level side effects. The CLI body below only runs when this file is the entry
- * point (`isMain`), so `import`-ing it never prints, reads argv, or exits the process.
+ * node tooling/query.mjs --brief "dark saas dashboard with data tables" \
+ *   [--corpus production|expressive|both] [--direction minimalist] \
+ *   [--when dashboard,pricing] [--tags dark,saas] [--layout app-shell,dense-grid] \
+ *   [--top 6] [--patterns] [--json]
+ * node query.mjs --repo /path/to/taste --brief "…"   # installed skill copy
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,7 +17,6 @@ import { parseColor } from './design-lint.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-// ── args ─────────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) {
@@ -48,11 +38,9 @@ function resolveRepo(args) {
   return join(HERE, '..');
 }
 
-// "dark"/"light" are NOT stopwords: they are real tags (a dark dev-tool page is a different
-// donor from a light one), and dropping them made "dark landing page" rank light sites first.
+// "dark" and "light" are not stopwords: they are real tags.
 export const STOP = new Set('a an and or the of to for with in on at by from into as is are be this that these those your you our their it its my we us site page app build design ui ux using use want need make more most very some any all it a i new'.split(/\s+/));
-// Two-word phrases that name one job, joined before "in"/"up" fall to STOP: "sign in page"
-// otherwise reduces to "sign" and finds no auth screen at all.
+// Joined before "in" and "up" fall to STOP: "sign in page" would reduce to "sign".
 const PHRASES = [[/\b(sign|log)[\s-]+in\b/g, 'signin'], [/\b(sign)[\s-]+up\b/g, 'signup']];
 export const tokenizeBrief = (brief) => PHRASES
   .reduce((s, [re, to]) => s.replace(re, to), String(brief || '').toLowerCase())
@@ -62,10 +50,7 @@ export const tokenizeBrief = (brief) => PHRASES
 export const has = (arr, v) => (arr || []).some((x) => String(x).toLowerCase() === v);
 export const A11Y_RISK = ['tap-targets-risky', 'focus-visible-missing'];
 
-// Plain words people type → the controlled `when_to_use` vocabulary. Without this a brief only
-// reached a category if it used the exact vocabulary word ("auth", "data-table"), so "login
-// screen" or "API documentation" found nothing relevant. Keys are single brief tokens; a token
-// may name several categories.
+// Plain words → the `when_to_use` vocabulary. Keys are single brief tokens.
 export const WHEN_SYNONYMS = {
   auth: ['auth'], login: ['auth'], signin: ['auth'], 'sign-in': ['auth'], signup: ['auth'], 'sign-up': ['auth'], password: ['auth'], sso: ['auth'],
   table: ['data-table'], tables: ['data-table'], 'data-table': ['data-table'], grid: ['data-table'], spreadsheet: ['data-table'], rows: ['data-table'],
@@ -85,8 +70,7 @@ export const WHEN_SYNONYMS = {
   portfolio: ['portfolio'], studio: ['portfolio', 'agency'], agency: ['agency'],
   landing: ['landing'], homepage: ['landing'], waitlist: ['landing'], marketing: ['product-marketing'], hero: ['hero'], footer: ['footer'], nav: ['navigation'], navigation: ['navigation'],
 };
-// Brief words that name a tag under another word: mostly the trade a page is for, so a bakery
-// finds the restaurants and a perfume shop the skincare brands.
+// Brief words that name a tag under another word, mostly the trade a page is for.
 const TRADES = [
   [['developer', 'developer-tool', 'dev-tool', 'developer-tools', 'devtools'], 'developer dev'],
   [['beauty', 'skincare'], 'beauty skincare cosmetics makeup perfume perfumes fragrance fragrances cologne scent'],
@@ -105,21 +89,20 @@ const TRADES = [
 ];
 export const TAG_SYNONYMS = Object.fromEntries(TRADES.flatMap(([tags, names]) => names.split(' ').map((w) => [w, tags])));
 
-// Words that say "a screen inside an app" without naming its job. Such a screen lives in the
-// app's navigation shell, so a real shell is the nearest thing to copy from.
+// Words for "a screen inside an app" that do not name its job: the nearest thing to copy is a real
+// app shell.
 const APP_WORDS = new Map([
   ...'chat messages messaging conversation conversations inbox dm dms mailbox'.split(' ').map((w) => [w, ['messaging', 'navigation']]),
   ...'screen screens feed notifications profile calendar kanban editor player tracker tab tabs sidebar'.split(' ').map((w) => [w, ['navigation']]),
 ]);
 
-/** when_to_use categories a brief implies, from WHEN_SYNONYMS (deduped, in brief order). */
 export function inferWhen(briefTokens = []) {
   const named = [...new Set(briefTokens.flatMap((t) => WHEN_SYNONYMS[t] || []))];
   return named.length ? named : [...new Set(briefTokens.flatMap((t) => APP_WORDS.get(t) || []))];
 }
 
 // A brief naming one of these is a public page, whatever app words sit beside it ("landing page
-// for a chat app", "pricing table").
+// for a chat app").
 const SITE_JOBS = ['landing', 'product-marketing', 'hero', 'feature-section', 'footer', 'pricing', 'portfolio', 'agency', 'brand-experience', 'hero-spectacle', 'editorial', 'blog', 'changelog'];
 
 /** What a brief asks for: 'app' (a working screen), 'docs', 'site' (a public page), or null. */
@@ -130,7 +113,7 @@ export function briefSurface(briefTokens = [], jobs = inferWhen(briefTokens)) {
   return briefTokens.some((t) => APP_WORDS.has(t)) ? 'app' : null;
 }
 
-/** 'dark' or 'light' from a palette's page ground; null for a mid tone or an unreadable value. */
+/** From the palette's page ground; null for a mid tone or an unreadable value. */
 function ground(palette) {
   const c = parseColor(palette?.bg);
   if (!c) return null;
@@ -141,19 +124,8 @@ function ground(palette) {
 const stem = (w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
 
-// ── scoring ──────────────────────────────────────────────────────────────────
-// +3 per --when in when_to_use · +3 per --layout · +2 per --direction · +2 per --tags ·
-// +3 per category the brief implies (inferWhen) that the entry's when_to_use has ·
-// +2 for a real app screen when the brief asks for one (briefSurface) ·
-// +1 when the brief says dark or light and the page's own ground is ·
-// +1 per brief word matching a whole tag/when_to_use/slug word ·
-// +2 per brief word naming the entry's trade (TAG_SYNONYMS: "bakery" → food), +0.5 when the
-//   brief is an app screen: a trade shapes a public page, the job shapes a dashboard ·
-// +0.5 per brief word found only in the summary ·
-// -0.5 if a risky a11y flag is present (a tie-break: it never removes a matching entry).
-// Whole-word matching: "form" no longer matches "platform", nor "table" "stable".
-// Pure (no module-level args) so build-sheet.mjs can reuse it for per-layer donor ranking
-// instead of forking the scoring rule.
+// Matches whole words, so "form" does not match "platform". A trade word counts less for an app screen:
+// a trade shapes a public page, the job shapes a dashboard. A risky a11y flag only breaks ties.
 export function scoreEntry(entry, { wantWhen = [], wantDir = [], wantTags = [], wantLayout = [], briefTokens = [], inferredWhen } = {}) {
   const why = [];
   let s = 0;
@@ -166,8 +138,7 @@ export function scoreEntry(entry, { wantWhen = [], wantDir = [], wantTags = [], 
   const impliedHits = implied.filter((w) => has(entry.when_to_use, w));
   if (impliedHits.length) { s += 3 * impliedHits.length; why.push(`implies:${impliedHits.join('+')}`); }
 
-  // A real app screen beats a marketing page about an app when the brief is an app job: someone
-  // asking for an admin dashboard wants the dashboard itself, not the product's landing page.
+  // Someone asking for an admin dashboard wants the dashboard, not the product's landing page.
   const surfaceHits = [...wantWhen, ...implied].filter((w) => SURFACE_FOR[w] && SURFACE_FOR[w] === entry.surface && has(entry.when_to_use, w));
   const wantsApp = briefSurface(briefTokens, [...wantWhen, ...implied]) === 'app';
   const appScreen = wantsApp && entry.surface === 'app';
@@ -194,8 +165,7 @@ export function scoreEntry(entry, { wantWhen = [], wantDir = [], wantTags = [], 
   return { s, why, implied: impliedHits.length };
 }
 
-/** Rank entries by scoreEntry against a corpus filter; keeps only s > 0. Ties go to the entry
- *  matching more implied categories, then the more specific one (fewer when_to_use), then slug. */
+/** Ties go to the entry matching more implied categories, then the more specific one, then slug. */
 export function rankEntries(items, { corpus = 'production', ...scoreOpts } = {}) {
   const inCorpus = (e) => corpus === 'both' || e.corpus === corpus;
   return items.filter(inCorpus).map((e) => ({ e, ...scoreEntry(e, scoreOpts) }))
@@ -205,7 +175,6 @@ export function rankEntries(items, { corpus = 'production', ...scoreOpts } = {})
       || a.e.slug.localeCompare(b.e.slug));
 }
 
-// ── CLI ──────────────────────────────────────────────────────────────────────
 const isMain = import.meta.url === pathToFileURL(process.argv[1] || '').href;
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
@@ -273,7 +242,7 @@ if (isMain) {
 
   out.push(`\n# PATTERNS`);
   if (!rankedPat.length) out.push('  (no pattern scored > 0)');
-  for (const { e, s, why } of rankedPat.slice(0, 8)) {
+  for (const { e, s } of rankedPat.slice(0, 8)) {
     const flags = [e.hasRecipe && 'recipe', e.hasJs && 'js'].filter(Boolean).join('/') || 'no-recipe';
     out.push(`\n▸ ${e.slug} [${e.safety || '?'}]  score ${s} · ${(e.requires || []).length} tokens · ${flags}`);
     out.push(`  ${e.summary || ''}`);
@@ -282,7 +251,6 @@ if (isMain) {
 
   out.push(`\n— pick a donor per layer (palette/type/motion/layout/imagery); reuse one donor across at most 2 layers.`);
 
-  // hard-cap human output at ~120 lines
   const lines = out.join('\n').split('\n');
   console.log((lines.length > 120 ? lines.slice(0, 119).concat('  … (truncated — narrow the query or use --json)') : lines).join('\n'));
 }

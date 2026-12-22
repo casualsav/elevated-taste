@@ -1,6 +1,5 @@
-// Land-book — real-world landing/product UI → production corpus.
-// Detail pages under /website/<slug>. robots disallows parameterized filter URLs
-// (?search, ?style, ...) — we harvest only the base gallery. TUNE if 0 results.
+// Detail pages live at /website/<slug>. robots.txt disallows the filter URLs (?search, ?style, ...),
+// so only the base gallery is harvested.
 export default {
   name: 'landbook',
   corpus: 'production',

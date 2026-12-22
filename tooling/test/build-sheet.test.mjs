@@ -1,5 +1,5 @@
-// The engine's picks, run the way a session runs it: one brief, no flags, against the real
-// index, with a chosen build history (HOME points at a scratch dir so the log is ours).
+// Runs the engine as a session does, against the real index. HOME is a scratch dir, so the build
+// history is ours.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

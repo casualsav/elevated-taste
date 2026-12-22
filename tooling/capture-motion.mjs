@@ -1,26 +1,11 @@
-// Interaction & motion capture for the design corpus. Stills can't show behavior,
-// so this adds three sensing methods (locked spec) on top of the static profile:
-//
-//   1. Scroll-state diffing   — drive the page through N scroll stops and diff each
-//      tracked element's computed style/transform to detect what ACTUALLY changes
-//      (reveal, color-shift, parallax, rotate, scale, pin). Library-agnostic: it
-//      reads the rendered effect, however it's implemented.
-//   2. Library/source fingerprint — detect GSAP/Framer/Lenis/Lottie/Three/Swiper/…,
-//      read @keyframes + animation-/transition rule counts, and BEHAVIORAL probes
-//      (IntersectionObserver, scroll/mousemove listeners, rAF) installed BEFORE the
-//      page's own scripts run. Captures the *tools used*.
-//   3. Scroll-through frames  — viewport stills across the scroll, for an Opus vision
-//      pass during distillation to narrate choreography the DOM diff can't name.
-//
-// Plus entrance/load choreography, hover & cursor effects, and a best-effort
-// click/drag/tap catalog. Everything is merged into raw/<slug>.json under `motion`;
-// frames go to corpus/<corpus>/screenshots/<slug>/frames/ (gitignored, private ref).
+// Interaction and motion capture, which stills cannot show: scroll-state diffing, library and source
+// fingerprint, frames across the scroll, entrance, hover, cursor and drag.
+// Merged into raw/<slug>.json under `motion`; frames stay in the git-ignored screenshots directory.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-// ── Installed via context.addInitScript BEFORE navigation, so it wraps the native
-// APIs before the page's own bundles call them. Pure string (runs in the page). ──
+// Installed before navigation, so it wraps the native APIs before the page's own bundles call them.
 export const PROBE_INIT = `(() => {
   const mp = (window.__mp = { io: 0, ioTargets: 0, scroll: 0, mousemove: 0, raf: 0, ioConfigs: [] });
   try {
@@ -52,8 +37,7 @@ export const PROBE_INIT = `(() => {
   } catch (e) {}
 })();`;
 
-// ─────────────────────────── in-page samplers (serialized) ───────────────────────────
-// These run in the browser; they must not reference any module-scope identifier.
+// These run in the browser: they must not reference any module-scope identifier.
 
 function tagCandidates(opts) {
   const viewportOnly = opts && opts.viewportOnly;
@@ -123,8 +107,8 @@ function libFingerprint() {
     Rellax: 'Rellax', ScrollMagic: 'ScrollMagic', barba: 'Barba.js', anime: 'anime.js', Vivus: 'Vivus',
     rive: 'Rive', Webflow: 'Webflow IX2', SmoothScroll: 'SmoothScroll', ScrollReveal: 'ScrollReveal',
   };
-  for (const k in G) { try { if (w[k]) libs.push(G[k]); } catch (e) {} }
-  try { if (w.gsap && w.gsap.core && w.gsap.core.globals && w.gsap.core.globals().ScrollTrigger) libs.push('GSAP ScrollTrigger'); } catch (e) {}
+  for (const k in G) { try { if (w[k]) libs.push(G[k]); } catch {} }
+  try { if (w.gsap && w.gsap.core && w.gsap.core.globals && w.gsap.core.globals().ScrollTrigger) libs.push('GSAP ScrollTrigger'); } catch {}
   const dom = [
     ['[data-framer-name],[data-framer-component-type],[data-framer-appear-id]', 'Framer'],
     ['[data-aos]', 'AOS'],
@@ -133,16 +117,16 @@ function libFingerprint() {
     ['.swiper,.swiper-container', 'Swiper'],
     ['.splide', 'Splide'],
   ];
-  for (const [sel, name] of dom) { try { if (document.querySelector(sel)) libs.push(name); } catch (e) {} }
+  for (const [sel, name] of dom) { try { if (document.querySelector(sel)) libs.push(name); } catch {} }
   const scripts = Array.from(document.scripts).map((s) => s.src).filter(Boolean);
   const re = /(gsap|scrolltrigger|lenis|locomotive|lottie|bodymovin|three(\.min)?|swiper|splide|\baos\b|rellax|scrollmagic|barba|framer|webflow|rive|tween|scrollreveal|splitting)/i;
   const scriptHits = Array.from(new Set(
-    scripts.filter((s) => re.test(s)).map((s) => { try { return new URL(s).pathname.split('/').pop(); } catch (e) { return s.slice(0, 60); } })
+    scripts.filter((s) => re.test(s)).map((s) => { try { return new URL(s).pathname.split('/').pop(); } catch { return s.slice(0, 60); } })
   ));
   let kf = new Set(), animRules = 0, transRules = 0, prm = 0, sheetsBlocked = 0, sheetsRead = 0;
   for (const ss of Array.from(document.styleSheets)) {
     let rules;
-    try { rules = ss.cssRules; } catch (e) { sheetsBlocked++; continue; }
+    try { rules = ss.cssRules; } catch { sheetsBlocked++; continue; }
     if (!rules) continue;
     sheetsRead++;
     for (const r of Array.from(rules)) {
@@ -153,7 +137,7 @@ function libFingerprint() {
           if (r.style.animationName && r.style.animationName !== 'none') animRules++;
           if (r.style.transitionDuration && r.style.transitionDuration !== '0s') transRules++;
         }
-      } catch (e) {}
+      } catch {}
     }
   }
   return {
@@ -167,7 +151,7 @@ function libFingerprint() {
 }
 
 function interactiveCatalog() {
-  const q = (s) => { try { return document.querySelectorAll(s).length; } catch (e) { return 0; } };
+  const q = (s) => { try { return document.querySelectorAll(s).length; } catch { return 0; } };
   let grab = 0;
   const all = document.querySelectorAll('body *');
   let n = 0;
@@ -183,22 +167,17 @@ function interactiveCatalog() {
   };
 }
 
-// ─────────────────────────── Node-side helpers ───────────────────────────
-
 const pick = (obj, keys) => keys.reduce((o, k) => ((o[k] = obj[k]), o), {});
 const labelOf = (c) => (c.text ? `${c.tag} “${c.text}”` : c.cls ? `${c.tag}.${c.cls.split(/\s+/)[0]}` : c.tag);
 
-// duration string → ms (first value of a comma list)
+// first value of a comma list
 const msOf = (v) => { const m = String(v).trim().split(',')[0].trim(); if (m.endsWith('ms')) return Math.round(parseFloat(m)) || 0; if (m.endsWith('s')) return Math.round(parseFloat(m) * 1000) || 0; return 0; };
 const maxMs = (list) => Math.max(0, ...String(list).split(',').map(msOf));
 
-// Craft params: the actual tuned numbers a site uses (durations, easings, stagger
-// delays, IntersectionObserver thresholds/rootMargins) — so recipes inherit real
-// values instead of guesses. Aggregated across every sampled element.
 function aggregateParams(series, probe) {
   const durs = {}, eases = {}, delays = {};
   const bump = (o, k) => { if (k) o[k] = (o[k] || 0) + 1; };
-  const splitTop = (s) => String(s).split(/,(?![^()]*\))/); // split a CSS list on top-level commas only (keeps cubic-bezier intact)
+  const splitTop = (s) => String(s).split(/,(?![^()]*\))/); // top-level commas only, which keeps cubic-bezier intact
   for (const s of series) for (const e of (s.snap || [])) {
     splitTop(e.td || '').forEach((d) => bump(durs, msOf(d)));
     splitTop(e.tease || '').forEach((x) => { x = x.trim(); if (x && x !== 'linear') bump(eases, x); });
@@ -234,8 +213,7 @@ function decode(tf) {
   return null;
 }
 
-// How many times a value sequence flips — distinguishes a one-shot in-view reveal
-// (1–2 flips) from a continuous scroll-progress effect (3+ flips).
+// 1–2 flips is a one-shot reveal, 3+ a continuous scroll-progress effect.
 function flips(seq) { let f = 0; for (let i = 1; i < seq.length; i++) if (seq[i] !== seq[i - 1]) f++; return f; }
 const triggerOf = (seq) => (flips(seq) >= 3 ? 'scroll-progress' : 'in-view');
 
@@ -273,7 +251,6 @@ function diffScroll(candidates, series) {
       if (Math.max(...tops) - Math.min(...tops) < 24) effects.push({ el: labelOf(c), property: 'position', kind: `pin (${seq[0].pos})`, trigger: 'scroll-progress' });
     }
   }
-  // de-dupe identical (el,kind) and cap
   const seen = new Set();
   return effects.filter((e) => { const k = e.el + '|' + e.kind; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 48);
 }
@@ -302,13 +279,13 @@ function diffEntrance(series, candidates) {
 async function hoverProbe(page) {
   const out = [];
   let handles = [];
-  try { handles = await page.$$('a, button, [role="button"], [class*="card" i], [class*="btn" i], [class*="button" i], nav a, [data-hover]'); } catch (e) { return out; }
+  try { handles = await page.$$('a, button, [role="button"], [class*="card" i], [class*="btn" i], [class*="button" i], nav a, [data-hover]'); } catch { return out; }
   const read = (el) => { const c = getComputedStyle(el); return { bg: c.backgroundColor, col: c.color, tf: c.transform, sh: c.boxShadow, bd: c.borderColor, op: c.opacity, td: c.textDecorationLine }; };
   let tried = 0;
   for (const h of handles) {
     if (out.length >= 12 || tried >= 40) break;
     tried++;
-    let box; try { box = await h.boundingBox(); } catch (e) { box = null; }
+    let box; try { box = await h.boundingBox(); } catch { box = null; }
     if (!box || box.width < 10 || box.height < 8 || box.y > 3500) continue;
     let before, after, meta;
     try {
@@ -318,7 +295,7 @@ async function hoverProbe(page) {
       after = await h.evaluate(read);
       meta = await h.evaluate((el) => ({ tag: el.tagName.toLowerCase(), cls: (el.getAttribute('class') || '').slice(0, 40), text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30) }));
       await page.mouse.move(2, 2);
-    } catch (e) { continue; }
+    } catch { continue; }
     const changed = Object.keys(before).filter((k) => before[k] !== after[k]);
     if (changed.length) out.push({ el: labelOf(meta), changed, from: pick(before, changed), to: pick(after, changed) });
   }
@@ -337,7 +314,7 @@ async function cursorProbe(page) {
     const movers = [];
     for (const x of a) { const y = b.find((z) => z.i === x.i); if (y && y.tf !== x.tf && x.tf !== 'none') movers.push({ el: x.cls || 'cursor-follower', from: x.tf, to: y.tf }); }
     return movers.slice(0, 5);
-  } catch (e) { return []; }
+  } catch { return []; }
 }
 
 async function entrancePass({ browser, url, viewport, UA, storageState }) {
@@ -360,12 +337,9 @@ async function entrancePass({ browser, url, viewport, UA, storageState }) {
   return out;
 }
 
-// ─────────────────────────── orchestrator ───────────────────────────
-
-export async function captureMotion({ browser, page, url, slug, shotDir, viewport, UA, stops = 11, frames = true }) {
+export async function captureMotion({ browser, page, url, shotDir, viewport, UA, stops = 11, frames = true }) {
   const motion = { summary: {}, scroll_effects: [], entrance: [], hover: [], cursor: [], interactive: {}, fingerprint: {} };
 
-  // 1 + 3 — scroll-state diffing + frames, on the already-loaded desktop page.
   const framesDir = join(shotDir, 'frames');
   if (frames) mkdirSync(framesDir, { recursive: true });
   const candidates = await page.evaluate(tagCandidates, { viewportOnly: false }).catch(() => []);
@@ -381,22 +355,20 @@ export async function captureMotion({ browser, page, url, slug, shotDir, viewpor
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
   motion.scroll_effects = diffScroll(candidates, series);
 
-  // 2 — library / source / behavioral fingerprint (probe was installed pre-navigation).
   motion.fingerprint = await page.evaluate(libFingerprint).catch((e) => ({ error: e.message }));
 
-  // interaction families: hover, cursor, click/drag catalog.
   motion.hover = await hoverProbe(page);
   motion.cursor = await cursorProbe(page);
   motion.interactive = await page.evaluate(interactiveCatalog).catch(() => ({}));
 
-  // entrance / load choreography (fresh context to catch the load).
-  // A consent refused on the main page carries over, so its banner does not slide in here again.
+  // A fresh context catches the load. A consent refused on the main page carries over, so its banner
+  // does not slide in again here.
   const entrance = await entrancePass({ browser, url, viewport, UA, storageState: await page.context().storageState() });
   motion.entrance = entrance.effects;
 
   const fp = motion.fingerprint || {};
   const probe = fp.probe || entrance.probe || {};
-  motion.params = aggregateParams(series, probe); // tuned craft numbers (durations/easings/stagger/IO)
+  motion.params = aggregateParams(series, probe);
   const byKind = motion.scroll_effects.reduce((o, e) => ((o[e.kind.replace(/ .*/, '')] = (o[e.kind.replace(/ .*/, '')] || 0) + 1), o), {});
   motion.summary = {
     framesCaptured: frames ? stops : 0,

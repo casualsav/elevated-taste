@@ -1,15 +1,7 @@
 #!/usr/bin/env node
 /**
- * build-index.mjs — generate corpus/index.json, the single machine-readable retrieval
- * index over both corpora. This is what a consuming agent (or the /compose flow) reads
- * INSTEAD of listing 150+ files: one fetch answers "which exemplars/patterns fit this
- * build, what palette/motion do they carry, which tokens does a recipe need".
- *
- * Everything here is DERIVED — exemplar frontmatter, pattern frontmatter + recipe scan,
- * token snapshots. Never edit index.json by hand; re-run this after any corpus change.
- *
- *   node tooling/build-index.mjs          # writes corpus/index.json
- *   npm run index:build
+ * Generates corpus/index.json, the retrieval index over both corpora. Everything in it is derived:
+ * never edit it by hand, re-run this after any corpus change.
  */
 import { readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,7 +19,7 @@ function fm(md) {
     if (ci === -1 || /^\s/.test(line)) continue;
     const key = line.slice(0, ci).trim();
     const val = line.slice(ci + 1).trim();
-    if (val === '') continue; // nested block (provenance:) — not needed here
+    if (val === '') continue; // a nested block (provenance:), not needed here
     obj[key] = /^\[.*\]$/.test(val)
       ? val.slice(1, -1).split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean)
       : val.replace(/^["']|["']$/g, '');
@@ -35,7 +27,7 @@ function fm(md) {
   return obj;
 }
 
-/** First sentence (or first line) of the section following `## <title>`. */
+/** First sentence, or first line. */
 function sectionSummary(md, title) {
   const m = md.match(new RegExp(`^## ${title}\\s*\\n+([\\s\\S]*?)(?=\\n## |$)`, 'm'));
   if (!m) return null;
@@ -70,7 +62,6 @@ function tokensSummary(corpus, slug) {
   } catch { return { palette: null, fonts: [], weights: [], motion: null }; }
 }
 
-/** House + preset token names, for classifying a recipe's var() references. */
 function houseTokens() {
   const defined = new Set();
   const walk = (obj, path) => {
@@ -93,7 +84,7 @@ function recipeScan(text, house) {
   const hasJs = /<script|addEventListener|IntersectionObserver|requestAnimationFrame/.test(code);
   code = code.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const requires = new Set(); // house tokens the recipe consumes
-  const knobs = new Set();    // pattern-local vars with inline fallbacks (themeable)
+  const knobs = new Set();    // pattern-local vars with an inline fallback
   for (const m of code.matchAll(/var\((--[a-zA-Z0-9-]+)\s*(,)?/g)) {
     const name = m[1].slice(2);
     if (house.has(name)) requires.add('--' + name);
@@ -102,7 +93,6 @@ function recipeScan(text, house) {
   return { hasRecipe, hasJs, requires: [...requires].sort(), knobs: [...knobs].sort() };
 }
 
-// ── walk corpora ─────────────────────────────────────────────────────────────
 const house = houseTokens();
 const exemplars = [];
 const patterns = [];
@@ -127,7 +117,7 @@ for (const corpus of CORPORA) {
       tags: meta.tags || [],
       when_to_use: meta.when_to_use || [],
       directions: meta.directions || [],
-      layout: meta.layout || [], // sparse until the layout backfill lands — [] means "not yet tagged", not "none"
+      layout: meta.layout || [], // [] means "not yet tagged", not "none"
       a11y: meta.a11y || [],
       patterns: meta.patterns || [],
       captured: meta.captured || null,
@@ -149,7 +139,7 @@ for (const corpus of CORPORA) {
       trigger: meta.trigger || null,
       tags: meta.tags || [],
       summary: sectionSummary(md, 'What it is'),
-      // derived retrieval fields (enriched from the source exemplar below)
+      // filled from the source exemplar below
       when_to_use: [],
       directions: [],
       pairs_with: [],
@@ -160,7 +150,6 @@ for (const corpus of CORPORA) {
   }
 }
 
-// enrich patterns from their source exemplar + co-citation
 const exByKey = new Map(exemplars.map((e) => [`${e.corpus}/${e.slug}`, e]));
 for (const p of patterns) {
   const src = exByKey.get(`${p.corpus}/${p.from}`);
@@ -168,7 +157,7 @@ for (const p of patterns) {
     p.when_to_use = src.when_to_use;
     p.directions = src.directions;
   }
-  // pairs_with: patterns co-extracted/co-cited on the same exemplar(s)
+  // Patterns cited on the same exemplar.
   const pairs = new Set();
   for (const exSlug of citedBy.get(`${p.corpus}/${p.slug}`) || []) {
     const ex = exByKey.get(`${p.corpus}/${exSlug}`);
@@ -197,11 +186,7 @@ const index = {
 const indexPath = join(ROOT, 'corpus', 'index.json');
 writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n');
 
-// ── summary index ────────────────────────────────────────────────────────────
-// A light retrieval-only view (no palette/motion/knobs). tooling/query.mjs is the
-// preferred entry point; this file exists for a quick whole-corpus skim under budget.
-// summary strings are for skimming only; strip markdown emphasis and cap to one clause so
-// the summary view stays well under budget. The full summary lives in index.json.
+// The summary index is for a quick skim under budget, so its text drops emphasis and is cut to one clause.
 function clip(s) {
   if (!s) return null;
   const plain = s.replace(/\*\*|__|`/g, '');
@@ -221,8 +206,7 @@ const summary = {
   })),
 };
 const summaryPath = join(ROOT, 'corpus', 'index.summary.json');
-// compact (no pretty-print): this is a machine-skim view, never hand-edited, and the
-// 2-space indent roughly triples the array-heavy payload.
+// Not pretty-printed: the indent roughly triples this array-heavy payload.
 writeFileSync(summaryPath, JSON.stringify(summary) + '\n');
 
 const kb = (p) => (statSync(p).size / 1024).toFixed(1) + 'KB';

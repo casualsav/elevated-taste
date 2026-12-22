@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Run the Telegram control bot detached on a box WITHOUT systemd (e.g. a container).
-# On a systemd host, use tooling/systemd/taste-bot.service instead.
+# Runs the Telegram control bot detached on a box without systemd (e.g. a container).
 #   bash tooling/daemons.sh start|stop|status
-# It survives your shell, but NOT a container restart (no init) - re-run `start` after a
-# restart, or add it to your container's entrypoint. The weekly loop runs in GitHub Actions.
+# It does not survive a container restart: run `start` again or add it to the entrypoint.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$REPO/.cache"

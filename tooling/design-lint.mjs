@@ -1,25 +1,13 @@
 #!/usr/bin/env node
 /**
- * design-lint.mjs — the Web Design Taste lint engine (Phase 2, guardrail #2).
+ * The Web Design Taste lint engine, used by the post-write hook, the Stop-gate and the design-critic
+ * agent. Rules come from tokens/tokens.json and the "Quick gate" of references/anti-patterns.md.
+ * Only `error` findings gate, so a fuzzy heuristic is a `warn`.
  *
- * Machine-readable rule sources (the brief's constraint — reuse, don't reinvent):
- *   - tokens/tokens.json ............ parsed into a reverse value->var(--name) map, so a
- *                                     literal that EQUALS a token is flagged "use var(--x)".
- *   - references/anti-patterns.md ... the "Quick gate" short-list (its §"Quick gate") is
- *                                     encoded below as the rule set; each rule cites its §.
- *
- * Reused by: .claude/hooks/post-write-lint.mjs (PostToolUse), .claude/hooks/stop-gate.mjs
- * (Stop), and the design-critic subagent (mechanical layer). Pure Node, zero deps, fast.
- *
- * Severity: only `error` findings gate (the Stop-gate blocks on them). `warn` = advisory,
- * surfaced but never blocking — that is the fail-open hinge. High-precision tells are
- * errors; fuzzy heuristics are warns.
- *
- * CLI:  node tooling/design-lint.mjs <file...> [--json]                  (exit 1 if any error)
- *       node tooling/design-lint.mjs --stdin [--name <label>] [--json] [--house-tokens]
- *         (lints stdin; file args ignored if given. token-coupling rules — magic-number,
- *          raw-color — are downgraded to warn by default since stdin is presumed external
- *          code with its own token system; --house-tokens restores strict repo-internal mode)
+ * node tooling/design-lint.mjs <file...> [--json]                  (exit 1 if any error)
+ * node tooling/design-lint.mjs --stdin [--name <label>] [--json] [--house-tokens]
+ *   Stdin is taken for external code with its own tokens, so the token rules only warn;
+ *   --house-tokens makes them errors again.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname, extname, resolve } from 'node:path';
@@ -33,12 +21,11 @@ export const UI_EXT = new Set([
   '.jsx', '.tsx', '.vue', '.svelte', '.astro',
 ]);
 
-// .ts/.js are linted ONLY when they carry design decisions — a CSS-in-JS tagged
-// template or a className. Most .ts is pure logic; linting all of it would be noise.
+// Linted only when they hold CSS-in-JS or a className: most .ts is pure logic.
 const MARKER_EXT = new Set(['.ts', '.js', '.mjs', '.cjs']);
 const UI_MARKER = /\bstyled[.(]|\bcss`|\bkeyframes`|\bcreateGlobalStyle\b|className\s*[:=]/;
 
-/** first 64KB is enough to spot the marker; whole-file reads on big bundles are wasteful */
+/** The first 64KB is enough to spot the marker. */
 function hasUiMarker(file) {
   try {
     const fd = readFileSync(file, 'utf8');
@@ -48,46 +35,27 @@ function hasUiMarker(file) {
 
 function routableExt(p) {
   if (/\/(node_modules|\.cache|\.git)\//.test(p)) return null;
-  // never lint the token files themselves — they legitimately hold the raw literals
+  // token files legitimately hold the raw literals
   if (/(^|\/)tokens\/tokens(\.[\w-]+)?\.css$/.test(p)) return null;
   if (/(^|\/)tokens\/tokens\.json$/.test(p)) return null;
-  // the lint engine's own source legitimately holds pattern literals (regexes containing
-  // `css\``, `<img`, `100vh`, raw colors as doc examples) — never lint it against itself.
-  // Same for the guardrail hooks: their message strings carry those literals too (e.g.
-  // "taste.tokens.css`" trips the css` marker), so editing a hook must not gate the session.
+  // The engine and the hooks hold the patterns as literals (`<img`, `100vh`, css`), so they would flag
+  // themselves.
   if (/(^|\/)tooling\/design-lint\.mjs$/.test(p)) return null;
   if (/(^|\/)\.claude\/hooks\/(lib\/)?[\w.-]+\.mjs$/.test(p)) return null;
   return extname(p).toLowerCase();
 }
 
-/**
- * Should this path be TRACKED (linted) at all? The forward-looking router: true for any
- * UI_EXT, and for .ts/.js only when the content carries a UI marker (styled/css`/className).
- * Hooks will migrate to this; shouldLint stays for existing callers.
- */
-export function shouldTrack(file) {
-  const p = String(file).replace(/\\/g, '/');
-  const ext = routableExt(p);
-  if (ext == null) return false;
-  if (UI_EXT.has(ext)) return true;
-  if (MARKER_EXT.has(ext)) return hasUiMarker(file);
-  return false;
-}
-
-/** Should this path be linted at all? (used by the hooks to route files) */
+/** Is this path linted at all? A .ts/.js file only when its content carries a UI marker. */
 export function shouldLint(file) {
   const p = String(file).replace(/\\/g, '/');
   const ext = routableExt(p);
   if (ext == null) return false;
   if (UI_EXT.has(ext)) return true;
-  // .ts/.js pass only when they actually hold design decisions (read to confirm)
   if (MARKER_EXT.has(ext)) return hasUiMarker(file);
   return false;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Tokens → reverse maps (mirrors tokens/build.mjs flatten: name = group-key)
-// ─────────────────────────────────────────────────────────────────────────────
+// Mirrors the flatten in tokens/build.mjs: name = group-key.
 function flatten(obj, prefix = [], out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     if (k.startsWith('$')) continue;
@@ -129,8 +97,7 @@ export function parseColor(raw) {
 
 const colorKey = (c) => c && `${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${+c.a.toFixed(3)}`;
 
-/** neutral (gray/black/white/transparent) border color? used by the side-tab rule so a plain
- *  neutral divider border doesn't get flagged as a colored "accent" tell. */
+/** A neutral divider border is not the side-tab tell. */
 function isNeutralBorderColor(raw, T) {
   const v = String(raw).trim();
   if (/^(transparent|currentcolor|inherit|none)$/i.test(v)) return true;
@@ -151,7 +118,7 @@ function toPx(v) {
 
 const normStr = (v) => String(v).toLowerCase().replace(/\s*,\s*/g, ',').replace(/\s+/g, ' ').trim();
 
-// display scale = ≥40px / ≥2.5rem; for clamp(min, pref, max) the MAX arg is what caps the size.
+// For clamp(min, pref, max) the max is what caps the size.
 const DISPLAY_PX = 40;
 function displayFontSize(value) {
   const v = String(value).trim();
@@ -160,17 +127,16 @@ function displayFontSize(value) {
   return px != null && px >= DISPLAY_PX;
 }
 
-/** The values a project really has: its own built taste.tokens.css (a locked mix overrides the
- *  house scale), else the house tokens. */
+/** The project's own built taste.tokens.css (a locked mix overrides the house scale), else the house tokens. */
 function tokenValues(repo, project) {
   const mix = project && join(project, 'taste.tokens.css');
   if (mix && existsSync(mix)) {
     return Object.fromEntries([...readFileSync(mix, 'utf8').matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
   }
-  try { return flatten(JSON.parse(readFileSync(join(repo, 'tokens', 'tokens.json'), 'utf8'))); } catch { return {}; } // fail-open
+  try { return flatten(JSON.parse(readFileSync(join(repo, 'tokens', 'tokens.json'), 'utf8'))); } catch { return {}; }
 }
 
-const _tokensByRoot = new Map(); // keyed by repo + project so the engine can serve more than one root per process
+const _tokensByRoot = new Map();
 export function loadTokens(repo = REPO, project = '') {
   const key = `${repo}\n${project}`;
   if (!_tokensByRoot.has(key)) _tokensByRoot.set(key, tokenMaps(tokenValues(repo, project)));
@@ -197,14 +163,10 @@ function tokenMaps(flat) {
   return t;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// helpers
-// ─────────────────────────────────────────────────────────────────────────────
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
 const ALLOW_DIM = new Set(['0', '0px', '0rem', '1px', '2px', '0.5px', '100%', '100vh', '100dvh', 'auto', 'none', 'inherit']);
 
-// which px token map a CSS property should be checked against
 function pxGroupFor(prop) {
   if (prop === 'font-size') return 'text';
   if (/(^|-)border(-[a-z]+)*-radius$/.test(prop) || prop === 'border-radius') return 'radius';
@@ -225,14 +187,10 @@ function strGroupFor(prop) {
   return null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// the lint
-// ─────────────────────────────────────────────────────────────────────────────
 /**
- * opts: `repo` (where tokens.json lives) · `project` (whose taste.tokens.css overrides it) ·
- * `houseTokens`: true = the project uses the house tokens (default), false = advise only,
- * null = it has none, so the rules that point at one are off · `baseline` = the file as it was
- * before this session: only findings that are not already in it are returned.
+ * `repo` holds tokens.json; `project` may hold a taste.tokens.css that overrides it.
+ * `houseTokens`: true = the project uses them (default), false = advise only, null = it has none, so
+ * the rules that point at one are off. `baseline` = the file before this session: only new findings return.
  */
 export function lintText(name, text, opts = {}) {
   const found = collect(name, text, opts);
@@ -262,15 +220,11 @@ function collect(name, text, opts) {
   const add = (level, rule, section, index, message, fix) =>
     findings.push({ level, rule, section, line: lineOf(text, index), message, fix: fix || null });
 
-  // whole-document overflow-x guard for the vw-breakout rule below
+  // guards the vw-breakout rule below
   const hasOverflowGuard = /overflow-x\s*:\s*(clip|hidden)\b|overflow\s*:\s*[^;}]*\b(clip|hidden)\b/i.test(text);
 
-  // token-coupling rules (magic-number, raw-color) presume THIS repo's tokens.json; an
-  // external project with its own disciplined tokens gets false errors, so callers linting
-  // someone else's code (the --stdin CLI) pass houseTokens:false to keep them as advisories.
   const tokenLevel = opts.houseTokens === false ? 'warn' : 'error';
 
-  // region maps so we don't lint JS numbers as CSS, etc.
   const styleRanges = []; // [start,end) where CSS declarations live
   const scriptRanges = [];
   if (isCss) styleRanges.push([0, text.length]);
@@ -281,14 +235,12 @@ function collect(name, text, opts) {
   }
   if (isScript) {
     scriptRanges.push([0, text.length]);
-    // CSS-in-JS: the body of css`…`, styled.x`…`, styled(X)`…`, keyframes`…`,
-    // createGlobalStyle`…` is real CSS. Add each template's inner range to styleRanges so
-    // the whole style-rules pipeline (raw colors, magic numbers, display-tracking) runs on
-    // it. Nested ${…} interpolations are left in place — they never match CSS-literal rules.
+    // A CSS-in-JS template body is real CSS, so it joins styleRanges. Its ${…} interpolations never match
+    // a CSS-literal rule.
     const TAG = /(?:\bcss|\bkeyframes|\bcreateGlobalStyle|\bstyled\.[a-zA-Z][\w]*|\bstyled\([^)]*\))\s*`/g;
     for (const m of text.matchAll(TAG)) {
-      const open = m.index + m[0].length; // first char after the backtick
-      // find the matching closing backtick, skipping escaped ones and ${...} spans
+      const open = m.index + m[0].length;
+      // skips escaped backticks and ${...} spans
       let i = open, depth = 0, close = -1;
       while (i < text.length) {
         const ch = text[i];
@@ -304,27 +256,25 @@ function collect(name, text, opts) {
   }
   const inRanges = (i, ranges) => ranges.some(([a, b]) => i >= a && i < b);
 
-  // ── colors + dimensions inside style regions ────────────────────────────────
   const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g;
   const seen = new Set();
   for (const [start, end] of styleRanges) {
     const chunk = text.slice(start, end);
 
-    // CSS declarations: prop: value;  (also matches the last decl before })
+    // also matches the last declaration before }
     for (const dm of chunk.matchAll(/([-a-z]+)\s*:\s*([^;{}]+)(?=[;}]|$)/gi)) {
       const prop = dm[1].toLowerCase();
       const value = dm[2].trim();
       const declIndex = start + dm.index;
-      if (/^--/.test(dm[1]) || /^\$/.test(value)) continue; // custom prop def / scss var
+      if (/^--/.test(dm[1]) || /^\$/.test(value)) continue;
 
-      // dimension magic numbers (exact token match → error)
       const pg = pxGroupFor(prop);
       if (pg) {
         for (const piece of value.split(/\s+/)) {
           if (piece.includes('var(') || ALLOW_DIM.has(piece)) continue;
           const px = toPx(piece);
           if (px == null) continue;
-          // width-like props: prefer a container token (1280px → --container-xl), else space
+          // 1280px is --container-xl before it is a space token
           const hit = pg === 'container-or-space'
             ? (T.px.container.get(px) || T.px.space.get(px))
             : T.px[pg].get(px);
@@ -333,7 +283,7 @@ function collect(name, text, opts) {
             `var(--${hit})`);
         }
       }
-      // 100vw full-bleed breakout — anti-patterns §7
+      // anti-patterns §7
       if (/^(width|min-width|max-width|inline-size|margin-left|margin-right|margin-inline(-start|-end)?|inset)$/.test(prop)) {
         const vwMatch = value.match(/\b100(?:vw|dvw|svw|lvw)\b/);
         if (vwMatch) {
@@ -342,7 +292,6 @@ function collect(name, text, opts) {
         }
       }
 
-      // string-valued tokens (duration / easing / shadow / weight / line-height …)
       const sg = strGroupFor(prop);
       if (sg) {
         const hit = T.str[sg].get(normStr(value));
@@ -350,9 +299,7 @@ function collect(name, text, opts) {
           `\`${prop}: ${value}\` equals a token — use var(--${hit}).`, `var(--${hit})`);
       }
 
-      // side-tab — adapted from impeccable's `side-tab` rule (github.com/pbakaus/impeccable,
-      // Apache-2.0): a thick colored border on one side of a card, the most recognizable
-      // AI-slop tell. High precision (explicit side + width + non-neutral color) → error.
+      // Adapted from impeccable's `side-tab` rule (https://github.com/pbakaus/impeccable, Apache-2.0).
       if (/^border-(left|right)$/.test(prop)) {
         const bm = value.match(/^(\d+)px\s+solid\s+(.+)$/i);
         if (bm && +bm[1] >= 3 && !isNeutralBorderColor(bm[2].trim(), T)) {
@@ -362,9 +309,8 @@ function collect(name, text, opts) {
       }
     }
 
-    // owner rule 1 (taste/owner.md): caps microlabels only in a designed display face, never
-    // in system/ui monospace. One rule block that sets both uppercase and a mono family is the
-    // rejected treatment. Advisory: a mono font var can't always be resolved from here.
+    // taste/owner.md rule 1: caps microlabels only in a designed display face. A warn, since a mono font
+    // var cannot always be resolved from here.
     const MONO = /\b(monospace|ui-monospace|[\w-]*mono[\w-]*|menlo|consolas|courier)\b/i;
     for (const bm of chunk.matchAll(/\{([^{}]*)\}/g)) {
       const body = bm[1];
@@ -377,22 +323,17 @@ function collect(name, text, opts) {
       }
     }
 
-    // custom-property DEFINITION lines (--foo: #abc;) — defining your own token IS the
-    // tokenized discipline, so raw-color must not flag them as "hardcoded".
     const customPropRanges = [];
     for (const pm of chunk.matchAll(/--[\w-]+\s*:\s*[^;{}]+/g)) {
       customPropRanges.push([start + pm.index, start + pm.index + pm[0].length]);
     }
 
-    // color literals anywhere in style regions
     for (const cm of chunk.matchAll(COLOR_RE)) {
       const lit = cm[0];
       const absIndex = start + cm.index;
       const c = parseColor(lit);
       if (!c) continue;
-      // definition lines are exempt from ALL literal-color rules, not just raw-color below:
-      // a token file re-declaring a house value (generated taste.tokens.css) is the
-      // discipline itself, not a violation of it.
+      // Defining a token is the discipline itself, so its literals are exempt from every colour rule.
       if (inRanges(absIndex, customPropRanges)) continue;
       const k = colorKey(c);
       const dedupe = absIndex + lit;
@@ -413,7 +354,6 @@ function collect(name, text, opts) {
       }
     }
 
-    // contrast (best-effort): within a CSS rule block, literal/var color on bg
     for (const block of chunk.matchAll(/\{([^{}]*)\}/g)) {
       const body = block[1];
       const fg = body.match(/(?:^|[;{])\s*color\s*:\s*([^;}]+)/i);
@@ -430,9 +370,7 @@ function collect(name, text, opts) {
       }
     }
 
-    // display-tracking: a rule block that sets a display-scale font-size (≥40px / ≥2.5rem,
-    // or a clamp() whose max hits that) but declares no letter-spacing. Big type reads loose
-    // without a negative track — warn, not error (heuristic: block boundaries are fuzzy).
+    // Large type reads loose without negative tracking. A warn: block boundaries are fuzzy.
     for (const block of chunk.matchAll(/\{([^{}]*)\}/g)) {
       const body = block[1];
       const fs = body.match(/font-size\s*:\s*([^;}]+)/i);
@@ -445,7 +383,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // Tailwind arbitrary dimension values: p-[2rem], gap-[16px], text-[3rem] …
   if (!isCss) {
     const TW = /\b(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|w|h|max-w|min-w|min-h|max-h|top|left|right|bottom|inset|rounded|text)-\[([^\]]+)\]/g;
     const twGroup = (u) => u === 'text' ? 'text' : u === 'rounded' ? 'radius' : 'space';
@@ -460,14 +397,10 @@ function collect(name, text, opts) {
     }
   }
 
-  // default-palette Tailwind color classes (bg-purple-500, text-slate-400 …) — a
-  // high-precision tell: the house tokens never produce these utility names, so any hit is a
-  // developer reaching past the token layer. In a project without the tokens the default palette
-  // may well BE its design system, so the rule is off there. Scans class/className attr values and the
-  // string args of clsx()/cn(); the utility prefix + named-palette + numeric shade is the tell.
+  // The house tokens never produce these utility names. In a project without them the default palette
+  // may be its design system, so the rule is off there.
   if (!isCss && hasTokens) {
     const TW_PALETTE = /\b(text|bg|border|ring|fill|stroke|from|via|to|divide|outline|shadow|accent|caret|decoration)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/g;
-    // regions that hold utility class strings: class=/className= attrs and clsx/cn(...) calls
     const classRegions = [];
     for (const m of text.matchAll(/\b(?:class|className)\s*=\s*("[^"]*"|'[^']*'|\{`[^`]*`\}|\{"[^"]*"\}|\{'[^']*'\})/gi)) {
       classRegions.push([m.index, m.index + m[0].length]);
@@ -483,12 +416,9 @@ function collect(name, text, opts) {
     }
   }
 
-  // ── banned text patterns (skip <script>/<style> in markup) ───────────────────
   const visible = (i) => !inRanges(i, scriptRanges) && !inRanges(i, styleRanges);
 
-  // em / en dash — anti-patterns §3, "the single most-violated Tell", non-negotiable —
-  // but only where it can RENDER: markup copy, or a CSS `content:` value. A dash inside
-  // a CSS/JS comment or a script string is never user-visible and must not gate the stop.
+  // anti-patterns §3. Only where a dash can render: markup copy or a CSS `content:` value.
   const cssContentRanges = [];
   for (const [start, end] of styleRanges) {
     for (const dm of text.slice(start, end).matchAll(/content\s*:\s*[^;}]+/gi)) {
@@ -501,7 +431,6 @@ function collect(name, text, opts) {
       `visible "${m[0]}" — replace with a hyphen "-" or restructure.`, '-');
   }
 
-  // markup-only copy/decoration tells (warn — fuzzy)
   const COPY = [
     [/\b(Elevate|Seamless|Unleash|Next-?Gen|Game-?changer|Revolutioniz\w+|Supercharge|Delve)\b/g, 'filler verb / AI cliché — use a concrete verb tied to what it does'],
     [/\b(John Doe|Sarah Chan|Jack Su|Lorem Ipsum)\b/gi, 'placeholder name — use a realistic name'],
@@ -511,7 +440,7 @@ function collect(name, text, opts) {
     [/(?:↓\s*)?\bscroll\s*(to\s*explore|down)?\b/gi, 'scroll cue — users know what scroll is; drop it'],
     [/\b0?0[0-9]\s*[·/]\s*\w+/g, 'section-number eyebrow — name the topic in plain language'],
     [/\b\d{1,2}:\d{2}\b\s*[·,]?\s*\d{1,3}°/g, 'locale/time/weather strip — drop unless truly relevant'],
-    // marketing clichés — adapted from impeccable's `marketing-buzzword` rule (github.com/pbakaus/impeccable, Apache-2.0)
+    // Adapted from impeccable's `marketing-buzzword` rule (https://github.com/pbakaus/impeccable, Apache-2.0)
     [/\b(streamline your|empower your|supercharge your|unleash your|unleash the power|leverage the power|built for the modern|trusted by leading|trusted by the world|best-in-class|industry-leading|world-class|enterprise-grade|next-generation|cutting-edge|transform your business|game-changer|game changing|mission-critical|best of breed|future-proof|future proof|seamless experience|seamlessly integrate|drive engagement|drive growth|drive results|harness the power)\b/gi, 'marketing buzzword — pick a specific verb and noun that says what the product literally does'],
   ];
   for (const [re, msg] of COPY) {
@@ -522,29 +451,24 @@ function collect(name, text, opts) {
     }
   }
 
-  // AI-default purple/blue gradient — anti-patterns §4 (warn)
+  // anti-patterns §4
   for (const m of text.matchAll(/linear-gradient\([^)]*\)|(?:from|via|to)-(?:purple|violet|indigo|fuchsia)-\d{3}/gi)) {
     if (/purple|violet|indigo|fuchsia|#7c3aed|#8b5cf6|#6366f1|#a855f7/i.test(m[0]))
       add('warn', 'ai-gradient', 'anti-patterns §4', m.index,
         'AI-default purple/blue gradient — derive the hue from the brand on purpose.');
   }
 
-  // Inter/Roboto as default face — anti-patterns §3 (warn; the house token IS Inter, so soft)
+  // anti-patterns §3; a warn because the house token is Inter
   for (const m of text.matchAll(/font-family\s*:\s*["']?(Inter|Roboto|Open Sans|Arial|Helvetica)\b/gi)) {
     if (inRanges(m.index, styleRanges) || isCss)
       add('warn', 'default-font', 'anti-patterns §3', m.index,
         `\`${m[1]}\` as the face is the AI default — prefer var(--font-sans) or a deliberate face.`);
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // Rules adapted from impeccable (github.com/pbakaus/impeccable), Apache-2.0.
-  // Ported from its regex engine (the only one that doesn't need a DOM/browser —
-  // impeccable's static-html/browser engines depend on htmlparser2/css-select/
-  // css-tree, which this file intentionally has zero dependencies on).
-  // ─────────────────────────────────────────────────────────────────────────
+  // The rules below are adapted from impeccable (https://github.com/pbakaus/impeccable, Apache-2.0).
+  // Only its regex rules: its other engines need a DOM and this file has no dependencies.
   const isFullPageDoc = /<!doctype\s|<html[\s>]|<head[\s>]/i.test(text.replace(/<!--[\s\S]*?-->/g, ''));
 
-  // border-accent-on-rounded — a thick accent border clashing with a rounded corner
   for (const [start, end] of styleRanges) {
     const chunk = text.slice(start, end);
     for (const block of chunk.matchAll(/\{([^{}]*)\}/g)) {
@@ -557,7 +481,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // overused-font — the newer AI-default face wave (beyond Inter/Roboto/Arial above)
   const OVERUSED_FONTS = /Fraunces|Geist Sans|Geist Mono|Geist|Mona Sans|Plus Jakarta Sans|Space Grotesk|Recoleta|Instrument Sans|Instrument Serif/;
   for (const m of text.matchAll(/font-family\s*:\s*["']?([\w -]+?)\b/gi)) {
     const fm = m[1].match(OVERUSED_FONTS);
@@ -566,7 +489,6 @@ function collect(name, text, opts) {
         `\`${fm[0]}\` is part of the newer AI-default font wave — as overused now as Inter. Choose a face that gives the interface personality.`);
   }
 
-  // single-font — only one non-generic font family across a full page
   if (isFullPageDoc && text.split('\n').length >= 20) {
     const GENERIC_FONTS = new Set(['sans-serif', 'serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'helvetica neue', 'cursive', 'fantasy', 'emoji', 'math', 'fangsong', 'inherit', 'initial', 'unset']);
     const families = new Set();
@@ -580,7 +502,6 @@ function collect(name, text, opts) {
       `only one font family (\`${[...families][0]}\`) used across the whole page — pair a distinctive display face with a refined body face for hierarchy.`);
   }
 
-  // flat-type-hierarchy — ≥3 font sizes present but the largest/smallest ratio is under 2×
   if (isFullPageDoc) {
     const sizes = new Set();
     for (const m of text.matchAll(/font-size\s*:\s*([\d.]+)(px|rem|em)\b/gi)) {
@@ -597,7 +518,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // gradient-text — decorative rather than meaningful, common on headings/metrics
   for (const m of text.matchAll(/(?:-webkit-)?background-clip\s*:\s*text/gi)) {
     const around = text.slice(Math.max(0, m.index - 200), m.index + m[0].length + 200);
     if (/gradient/i.test(around)) add('warn', 'gradient-text', 'impeccable', m.index,
@@ -608,7 +528,6 @@ function collect(name, text, opts) {
       '`bg-clip-text` + `bg-gradient-to-*` (Tailwind) renders gradient text — decorative rather than meaningful; use a solid color.');
   }
 
-  // gray-on-color — Tailwind gray text utility on a colored background utility, same element line
   for (const m of text.matchAll(/\btext-(?:gray|slate|zinc|neutral|stone)-\d+\b/g)) {
     const lineEnd = text.indexOf('\n', m.index);
     const line = text.slice(text.lastIndexOf('\n', m.index) + 1, lineEnd === -1 ? text.length : lineEnd);
@@ -617,8 +536,6 @@ function collect(name, text, opts) {
       `\`${m[0]}\` on \`${bg[0]}\` — gray text looks washed out on a colored background; use a darker shade of the background color, or near-white.`);
   }
 
-  // ai-color-palette — purple/violet/indigo text color on a heading (the gradient-class variant
-  // of this impeccable rule is already covered above by ai-gradient)
   for (const m of text.matchAll(/\btext-(?:purple|violet|indigo)-\d+\b/g)) {
     const lineEnd = text.indexOf('\n', m.index);
     const line = text.slice(text.lastIndexOf('\n', m.index) + 1, lineEnd === -1 ? text.length : lineEnd);
@@ -627,7 +544,6 @@ function collect(name, text, opts) {
         `\`${m[0]}\` on a heading — purple/violet text is one of the most recognizable AI-generated-UI tells; choose a distinctive, intentional palette.`);
   }
 
-  // bounce-easing — bounce/elastic motion feels dated; real objects decelerate smoothly
   for (const m of text.matchAll(/\banimate-bounce\b/g)) {
     add('warn', 'bounce-easing', 'impeccable', m.index,
       '`animate-bounce` (Tailwind) — bounce/elastic easing feels dated; real objects decelerate smoothly (use ease-out-quart/quint/expo).');
@@ -642,7 +558,6 @@ function collect(name, text, opts) {
       `\`cubic-bezier(${m[1]}, ${m[2]}, ${m[3]}, ${m[4]})\` overshoots past 0-1 — a bounce/elastic curve. Use exponential easing instead.`);
   }
 
-  // monotonous-spacing — one spacing value used almost everywhere, no rhythm
   {
     const vals = [];
     for (const m of text.matchAll(/(?:padding|margin)(?:-(?:top|right|bottom|left))?\s*:\s*(\d+)px/gi)) { const v = +m[1]; if (v > 0 && v < 200) vals.push(v); }
@@ -664,7 +579,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // aphoristic-cadence — ≥3 manufactured-contrast / short-rebuttal sentences reads as AI cadence
   {
     let count = 0, first = null;
     for (const re of [/\bNot an? [a-z][^.!?]{1,40}[.!]\s+[A-Z][^.!?]{1,60}[.!]/g, /\b[A-Z][^.!?]{4,80}[.!]\s+(?:No|Just)\s+[a-z][^.!?]{2,60}[.!]/g]) {
@@ -678,7 +592,6 @@ function collect(name, text, opts) {
       `${count} manufactured-contrast constructions ("X. No Y." / "Not a X. A Y.") — reads as AI cadence, not voice. Once is fine; the pattern is the tell.`);
   }
 
-  // numbered-section-markers — sequential 01/02/03 section labels one tier past eyebrow chips
   {
     const seen = new Set();
     for (const m of text.matchAll(/\b(0[1-9]|1[0-2])\b/g)) if (visible(m.index)) seen.add(m[1]);
@@ -691,7 +604,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // dark-glow — dark background + a colored, blurred box-shadow is the default "cool" AI look
   {
     const hasDarkBg = /background(?:-color)?\s*:\s*(?:#(?:0[0-9a-f]|1[0-9a-f]|2[0-3])[0-9a-f]{4}\b|#(?:0|1)[0-9a-f]{2}\b|rgb\(\s*\d{1,2}\s*,\s*\d{1,2}\s*,\s*\d{1,2}\s*\))/i.test(text)
       || /\bbg-(?:gray|slate|zinc|neutral|stone)-(?:9\d{2}|800)\b/.test(text);
@@ -701,7 +613,7 @@ function collect(name, text, opts) {
         const colorMatch = val.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
         if (!colorMatch) continue;
         const [r, g, b] = [+colorMatch[1], +colorMatch[2], +colorMatch[3]];
-        if (Math.max(r, g, b) - Math.min(r, g, b) < 30) continue; // grayscale glow, not a color tell
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 30) continue;
         const pxVals = [...val.matchAll(/(\d+)px|(?<![.\d])\b(0)\b(?![.\d])/g)].map((p) => +(p[1] || p[2]));
         if (pxVals.length >= 3 && pxVals[2] > 4) {
           add('warn', 'dark-glow', 'impeccable', m.index,
@@ -712,7 +624,6 @@ function collect(name, text, opts) {
     }
   }
 
-  // broken-image — <img> with no src, or an empty/placeholder src, ships as a broken-image box
   for (const m of text.matchAll(/<img\b[^>]*>/gi)) {
     const srcMatch = m[0].match(/\bsrc\s*=\s*("([^"]*)"|'([^']*)')/i);
     if (!srcMatch) {
@@ -724,8 +635,6 @@ function collect(name, text, opts) {
       `<img src="${val}"> — empty/placeholder src ships as a broken-image box. Use a real image or remove the tag.`);
   }
 
-  // skipped-heading — heading levels shouldn't skip (h1 → h3 with no h2); screen readers rely
-  // on the outline
   if (!isCss) {
     let prevLevel = 0, prevText = '';
     for (const m of text.matchAll(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi)) {
@@ -737,7 +646,7 @@ function collect(name, text, opts) {
     }
   }
 
-  // ── a11y / motion (anti-patterns §5/§7) ──────────────────────────────────────
+  // anti-patterns §5 and §7
   for (const m of text.matchAll(/<img\b[^>]*>/gi)) {
     if (!/\balt\s*=/.test(m[0])) add('error', 'img-alt', 'anti-patterns §7', m.index, '<img> without alt — add alt text (alt="" if decorative).');
   }
@@ -773,7 +682,6 @@ function contrast(a, b) {
   const la = relLum(a), lb = relLum(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
-/** dedupe by rule+line, cap per rule */
 function capAndSort(findings) {
   const byRule = new Map();
   const kept = [];
@@ -798,7 +706,6 @@ export function lintFile(file, opts = {}) {
 export const errorCount = (f) => f.filter((x) => x.level === 'error').length;
 export const warnCount = (f) => f.filter((x) => x.level === 'warn').length;
 
-/** human-readable report for a {file: findings} map */
 export function formatReport(byFile) {
   const lines = [];
   let e = 0, w = 0;
@@ -817,12 +724,11 @@ export function formatReport(byFile) {
   return lines.join('\n');
 }
 
-// ── CLI ──────────────────────────────────────────────────────────────────────
 if (resolve(process.argv[1] || '') === resolve(fileURLToPath(import.meta.url))) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
   const useStdin = args.includes('--stdin');
-  const houseTokens = args.includes('--house-tokens'); // --stdin defaults to false (external code)
+  const houseTokens = args.includes('--house-tokens');
   const nameIdx = args.indexOf('--name');
   const label = (nameIdx !== -1 && args[nameIdx + 1]) ? args[nameIdx + 1] : 'stdin.html';
   const files = useStdin ? [] : args.filter((a, i) => !a.startsWith('--') && !(nameIdx !== -1 && i === nameIdx + 1));

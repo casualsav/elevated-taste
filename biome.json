@@ -134,9 +134,6 @@
           "style": {
             "useTemplate": "off"
           },
-          "correctness": {
-            "noUnusedVariables": "off"
-          },
           "complexity": {
             "noCommaOperator": "off",
             "useOptionalChain": "off"
@@ -155,10 +152,6 @@
         "rules": {
           "style": {
             "useTemplate": "off"
-          },
-          "correctness": {
-            "noUnusedVariables": "off",
-            "noUnusedFunctionParameters": "off"
           },
           "complexity": {
             "useOptionalChain": "off",
@@ -180,9 +173,6 @@
         "rules": {
           "style": {
             "useTemplate": "off"
-          },
-          "correctness": {
-            "noUnusedVariables": "off"
           },
           "suspicious": {
             "noAssignInExpressions": "off"
@@ -251,9 +241,6 @@
           "style": {
             "useTemplate": "off"
           },
-          "correctness": {
-            "noUnusedImports": "off"
-          },
           "suspicious": {
             "useIterableCallbackReturn": "off"
           }
@@ -268,9 +255,6 @@
         "rules": {
           "style": {
             "useTemplate": "off"
-          },
-          "correctness": {
-            "noUnusedFunctionParameters": "off"
           }
         }
       }
@@ -349,9 +333,6 @@
         "rules": {
           "style": {
             "useTemplate": "off"
-          },
-          "correctness": {
-            "noUnusedImports": "off"
           }
         }
       }
@@ -475,9 +456,6 @@
             "noCommaOperator": "off",
             "useOptionalChain": "off"
           },
-          "correctness": {
-            "noUnusedVariables": "off"
-          },
           "suspicious": {
             "noAssignInExpressions": "off"
           }
@@ -490,36 +468,8 @@
       ],
       "linter": {
         "rules": {
-          "correctness": {
-            "noUnusedVariables": "off"
-          },
           "suspicious": {
             "useIterableCallbackReturn": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "tooling/query.mjs"
-      ],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedVariables": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "tooling/report.mjs"
-      ],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedVariables": "off",
-            "noUnusedImports": "off"
           }
         }
       }

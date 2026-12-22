@@ -1,10 +1,6 @@
 /**
- * resolve.mjs — best-effort resolution of a gallery DETAIL-page URL to the real exemplar site
- * (Phase 3). Many galleries (Land-book, Awwwards, The FWA) list a detail page, not the external
- * site; harvest tags those `needs_resolve`. This opens the detail page and picks the most
- * prominent outbound external link. Robots-aware. Returns the site origin or null (caller skips).
- *
- * Live/network only — exercised in real cron runs, bypassed in dry-run.
+ * Opens a gallery's detail page and picks its most prominent outbound link: the real site. Robots-aware.
+ * Returns the site origin, or null when it finds none or may not look.
  */
 import { chromium } from 'playwright';
 import { fetchRobots, isAllowed } from './robots.mjs';

@@ -1,23 +1,13 @@
 #!/usr/bin/env node
 /**
- * validate-corpus.mjs — corpus consistency gate (run in CI and after any distill/merge).
+ * Corpus consistency gate. Every finding is an error (exit 1):
+ * 1. Token contract: a pattern's `var(--x)` resolves to a house or preset token, a local definition or an
+ *    inline fallback.
+ * 2. Controlled vocabulary: when_to_use, directions, layout and surface. `tags` are free-form.
+ * 3. Cross-references between exemplars and patterns, across corpora too.
+ * 4. sources.json lists the same slugs as the exemplar files (reconcile-sources.mjs fixes it).
  *
- * Checks, all ERRORS (exit 1):
- *  1. Token contract — every `var(--x)` inside a pattern's ``` code fences must resolve:
- *     house tokens/tokens.json ∪ tokens/presets/*.json ∪ a local definition in the same file
- *     (`--x: …`, `style="--x: …"`, `setProperty('--x'…)`) ∪ an inline fallback `var(--x, value)`.
- *     Comments (<!-- --> and slash-star) inside fences are ignored.
- *  2. Controlled vocabulary — exemplar `when_to_use` ⊆ the distill-prompt list;
- *     `directions` ⊆ the five direction presets; `layout` (when present) ⊆ the 14-archetype
- *     list — a missing `layout` is legal (backfill in flight). (`tags` stay free-form.)
- *  3. Cross-references — every exemplar `patterns:` entry has a pattern file (same corpus
- *     preferred, cross-corpus allowed: expressive sites cite production motion recipes);
- *     every pattern `from:` has an exemplar (or is `house` for house-authored recipes);
- *     pattern frontmatter carries pattern/from/corpus/safety.
- *  4. sources.json sync — same slug set as the exemplar files (run reconcile-sources.mjs to fix).
- *
- *   node tooling/validate-corpus.mjs            # validate everything
- *   node tooling/validate-corpus.mjs --quiet    # errors only
+ * node tooling/validate-corpus.mjs [--quiet]    # --quiet prints errors only
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,11 +19,9 @@ const CORPORA = ['production', 'expressive'];
 
 export const WHEN_TO_USE = new Set(['landing', 'product-marketing', 'pricing', 'feature-section', 'hero', 'dashboard', 'data-table', 'settings', 'onboarding', 'auth', 'docs', 'changelog', 'blog', 'editorial', 'portfolio', 'agency', 'ecommerce', 'checkout', 'navigation', 'footer', 'forms', 'empty-state', 'messaging', 'brand-experience', 'interactive-showcase', 'hero-spectacle']);
 export const DIRECTIONS = new Set(['minimalist', 'brutalist', 'soft', 'editorial', 'expressive']);
-// layout — mirrors the "layout" bullet in distill-prompt.md's controlled retrieval vocabulary;
-// missing is legal (the backfill is in flight across the existing corpus), an unknown value is not.
+// The "layout" list in distill-prompt.md. An exemplar without one is legal, an unknown value is not.
 export const LAYOUT = new Set(['split-hero', 'center-stack', 'full-bleed', 'bento', 'dense-grid', 'editorial-columns', 'content-grid', 'app-shell', 'catalog', 'canvas-immersive', 'os-metaphor', 'collage', 'text-only', 'scroll-theater']);
-// surface — what the capture actually shows (distill-prompt.md). Required: a marketing page that
-// pictures a dashboard is `site`, not `app`, and coverage counts only real app screens for app jobs.
+// What the capture shows (distill-prompt.md): a marketing page that pictures a dashboard is `site`.
 export const SURFACE = new Set(['app', 'docs', 'site']);
 export const A11Y_FLAGS = new Set(['reduced-motion-respected', 'reduced-motion-ignored', 'focus-visible', 'focus-visible-missing', 'alt-coverage-high', 'alt-coverage-partial', 'alt-coverage-low', 'tap-targets-ok', 'tap-targets-risky']);
 const PATTERN_SAFETY = new Set(['production-safe', 'spectacle-only']);
@@ -41,7 +29,6 @@ const PATTERN_SAFETY = new Set(['production-safe', 'spectacle-only']);
 const errors = [];
 const err = (msg) => errors.push(msg);
 
-// ── house token names (tokens.json + presets, flattened to css var names) ────
 function definedTokens() {
   const defined = new Set();
   const walk = (obj, path) => {
@@ -74,7 +61,6 @@ function fm(md) {
   return obj;
 }
 
-// ── 1. token contract ────────────────────────────────────────────────────────
 function checkTokenContract(defined) {
   for (const corpus of CORPORA) {
     const dir = join(ROOT, 'corpus', corpus, 'patterns');
@@ -87,7 +73,7 @@ function checkTokenContract(defined) {
       for (const m of code.matchAll(/setProperty\(\s*['"](--[a-zA-Z0-9-]+)['"]/g)) local.add(m[1].slice(2));
       const bad = new Set();
       for (const m of code.matchAll(/var\((--[a-zA-Z0-9-]+)\s*(,)?/g)) {
-        if (m[2]) continue; // inline fallback — self-contained
+        if (m[2]) continue;
         const name = m[1].slice(2);
         if (!defined.has(name) && !local.has(name)) bad.add('--' + name);
       }
@@ -96,7 +82,6 @@ function checkTokenContract(defined) {
   }
 }
 
-// ── 2–3. exemplar vocab + cross-refs ─────────────────────────────────────────
 function checkExemplars() {
   for (const corpus of CORPORA) {
     const dir = join(ROOT, 'corpus', corpus, 'exemplars');
@@ -109,7 +94,7 @@ function checkExemplars() {
       if (!meta.url) err(`${rel}: missing url`);
       for (const w of meta.when_to_use || []) if (!WHEN_TO_USE.has(w)) err(`${rel}: when_to_use "${w}" not in controlled vocabulary`);
       for (const d of meta.directions || []) if (!DIRECTIONS.has(d)) err(`${rel}: direction "${d}" not in {${[...DIRECTIONS].join(', ')}}`);
-      for (const l of meta.layout || []) if (!LAYOUT.has(l)) err(`${rel}: layout "${l}" not in controlled vocabulary`); // absent field is legal — backfill in flight
+      for (const l of meta.layout || []) if (!LAYOUT.has(l)) err(`${rel}: layout "${l}" not in controlled vocabulary`);
       for (const a of meta.a11y || []) if (!A11Y_FLAGS.has(a)) err(`${rel}: a11y flag "${a}" not in controlled vocabulary`);
       if (!meta.surface) err(`${rel}: missing surface (app | docs | site)`);
       else if (!SURFACE.has(meta.surface)) err(`${rel}: surface "${meta.surface}" not in {${[...SURFACE].join(', ')}}`);
@@ -144,7 +129,6 @@ function checkPatterns() {
   }
 }
 
-// ── 4. sources.json sync ─────────────────────────────────────────────────────
 function checkSources() {
   for (const corpus of CORPORA) {
     let sources = [];

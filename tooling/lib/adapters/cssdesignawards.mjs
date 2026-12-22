@@ -1,5 +1,3 @@
-// CSS Design Awards — jury-scored craft → expressive corpus.
-// Winner detail pages live under /sites/. TUNE if extraction returns 0.
 export default {
   name: 'cssdesignawards',
   corpus: 'expressive',

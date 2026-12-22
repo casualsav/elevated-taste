@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-// Rebuild corpus/<corpus>/sources.json from the distilled exemplar frontmatter,
-// so sources.json is an accurate provenance log of what's actually in the corpus.
-// (During scale-up we passed provenance to the distill subagents inline and let
-// each write it into its exemplar frontmatter; this reconciles the log.)
-//   node tooling/reconcile-sources.mjs
+// Rebuilds corpus/<corpus>/sources.json from the exemplar frontmatter.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CORPORA = ['production', 'expressive'];
 
-// minimal frontmatter parser for our known, flat-ish schema
+// Handles only our own flat-ish schema.
 function parseFrontmatter(md) {
   const m = md.match(/^---\n([\s\S]*?)\n---/);
   if (!m) return null;

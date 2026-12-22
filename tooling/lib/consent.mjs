@@ -1,11 +1,6 @@
 /**
- * consent.mjs — get a site's cookie banner out of the way before anything is captured.
- *
- * A quarter of the library was distilled with a consent banner in frame: it hides part of the
- * screen, adds a foreign layer to the architecture read, and its slide-in was once recorded as
- * the site's own motion. A visitor sees it for a second; the design is what stays.
- *
- * It refuses when the banner offers that, otherwise closes or hides it. It never accepts.
+ * Clears a site's cookie banner before a capture: it hides part of the screen, and its slide-in reads as
+ * the site's own motion. Refuses when it can, otherwise closes or hides it. It never accepts.
  */
 
 // Containers the common consent tools inject; some draw in a shadow root or an iframe, where
@@ -18,9 +13,8 @@ const CLOSE = /^(close|dismiss|got it|ok|okay|×|✕|✖|x)$/i;
 const ACCEPT = /^(accept|allow|agree|i (accept|agree)|enable all)\b/i;
 
 /**
- * Which of a floating box's button labels to press: the index of a refusal, else of a plain
- * close, else -1 (it only offers to accept). null when no label answers a consent question at
- * all: a sidebar on a page about cookies, not a banner.
+ * The index of a refusal, else of a plain close, else -1 (it only offers to accept). null when no label
+ * answers a consent question: a sidebar on a page about cookies, not a banner.
  */
 export function consentChoice(labels) {
   const clean = labels.map((l) => String(l || '').replace(/\s+/g, ' ').trim());
@@ -30,7 +24,7 @@ export function consentChoice(labels) {
   return close !== -1 || clean.some((l) => ACCEPT.test(l)) ? close : null;
 }
 
-/** Refuse or hide the consent banner on a loaded page. Returns 'refused', 'hidden' or null. */
+/** Returns 'refused', 'hidden' or null. */
 export async function refuseConsent(page) {
   const boxes = await page.evaluateHandle(([known, buttons]) => {
     const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -61,7 +55,7 @@ async function dismiss(page, box) {
     await page.waitForTimeout(700); // the banner's own exit animation
     await page.waitForLoadState('domcontentloaded'); // some sites reload to apply the choice
   }
-  // hidden either way: a press can leave a "saved" note, or do nothing
+  // Hidden either way: a press can leave a "saved" note, or do nothing.
   await box.evaluate((el) => el.style.setProperty('display', 'none', 'important'))
     .catch((e) => console.warn(`  consent banner left with its page: ${e.message.split('\n')[0]}`));
   return pressed ? 'refused' : 'hidden';

@@ -1,5 +1,4 @@
-// Tiny on-disk JSON cache under .cache/. Used to avoid re-fetching robots.txt
-// and gallery listing HTML during a harvest run. No external deps.
+// JSON cache under .cache/, so a harvest does not fetch robots.txt and listings twice.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';

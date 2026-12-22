@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 /**
- * install.mjs — cross-repo install of the Web Design Taste system into a consuming project.
- * Everything travels: the Skill (+ craft references), the guardrail hooks (prompt-guard,
- * post-write lint, Stop-gate), the /compose and /reflect commands, and the built tokens.css.
- * The corpus itself stays in this clone — the vendored skill carries a REPO_PATH.txt pointer
- * and the hooks resolve the lint engine + tokens through it (lib/taste-repo.mjs).
+ * Installs the skill, hooks, commands and built tokens.css into a consuming project. The corpus stays in
+ * this clone; a REPO_PATH.txt in the vendored skill points back at it (lib/taste-repo.mjs).
  *
- *   node tooling/install.mjs --project /path/to/your-app     # vendor into one project
- *   node tooling/install.mjs --global                        # skill + bias for every project
+ * node tooling/install.mjs --project /path/to/your-app     # vendor into one project
+ * node tooling/install.mjs --global                        # skill + bias for every project
  *
- * Idempotent: re-run after pulling new corpus/tooling to refresh the vendored copies.
- * settings.json is merged additively (a timestamped backup is written first); an existing
- * conflicting hook entry is never removed.
+ * Safe to re-run after a pull. settings.json is backed up and merged additively: an existing hook
+ * entry is never removed.
  */
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -68,7 +64,6 @@ function appendBias(claudeMdPath) {
   done.push(`${text ? 'appended' : 'created'} bias block in ${claudeMdPath}`);
 }
 
-/** Merge our three hook entries into a settings.json, additively, with a backup. */
 function mergeSettings(settingsPath, hookPathPrefix) {
   const ours = JSON.parse(readFileSync(join(TASTE, '.claude', 'settings.json'), 'utf8')).hooks;
   let settings = {};
@@ -119,7 +114,7 @@ if (project) {
   manual.push(`link the tokens where your styles load: .claude/skills/web-design-taste/tokens.css (or build a preset: node ${TASTE}/tokens/build.mjs --preset=<name>)`);
 } else {
   installSkill(join(homedir(), '.claude', 'skills', 'web-design-taste'));
-  // Global hooks run from the taste clone itself with absolute paths — nothing else to vendor.
+  // Global hooks run from this clone by absolute path, so there is nothing else to vendor.
   mergeSettings(join(homedir(), '.claude', 'settings.json'), join(TASTE, '.claude', 'hooks'));
   appendBias(join(homedir(), '.claude', 'CLAUDE.md'));
   manual.push('global hooks execute from this clone — keep it in place (or re-run after moving it)');
