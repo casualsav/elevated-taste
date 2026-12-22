@@ -25,12 +25,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // the expressive corpus has no app-UI mandate.
 export const DEFAULT_TARGETS = {
   dashboard: 4, 'data-table': 3, forms: 3, settings: 2, onboarding: 2,
-  auth: 2, 'empty-state': 2, checkout: 2, pricing: 4, docs: 3,
+  auth: 2, 'empty-state': 2, checkout: 2, messaging: 2, pricing: 4, docs: 3,
 };
 // which surface a category must be captured from to count (absent → any surface counts)
 export const SURFACE_FOR = {
   dashboard: 'app', 'data-table': 'app', forms: 'app', settings: 'app', onboarding: 'app',
-  auth: 'app', 'empty-state': 'app', checkout: 'app', docs: 'docs',
+  auth: 'app', 'empty-state': 'app', checkout: 'app', messaging: 'app', docs: 'docs',
 };
 
 function fmList(md, key) {

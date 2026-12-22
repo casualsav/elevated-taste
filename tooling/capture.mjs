@@ -12,6 +12,7 @@ import { chromium, devices } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { refuseConsent } from './lib/consent.mjs';
 import { urlAllowed } from './lib/robots.mjs';
 import { PROBE_INIT, captureMotion } from './capture-motion.mjs';
 import { craftProfile, captureStates, captureTheme, diffResponsive } from './capture-craft.mjs';
@@ -151,6 +152,7 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
     const dpage = await dctx.newPage();
     await dpage.goto(url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => dpage.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }));
     await dpage.waitForTimeout(settle);
+    await refuseConsent(dpage);
     await autoScroll(dpage);
     await dpage.screenshot({ path: join(shotDir, 'desktop.png'), fullPage: true });
     profile = await profilePage(dpage);
@@ -176,6 +178,7 @@ async function captureOne(browser, { url, slug, corpus }, opts = {}) {
     const mpage = await mctx.newPage();
     await mpage.goto(url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => mpage.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }));
     await mpage.waitForTimeout(settle);
+    await refuseConsent(mpage);
     await autoScroll(mpage, 6);
     await mpage.screenshot({ path: join(shotDir, 'mobile.png'), fullPage: true });
     if (opts.craft !== false) mobCraft = await craftProfile(mpage);

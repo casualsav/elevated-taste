@@ -14,6 +14,8 @@ test('plain words imply when_to_use categories', () => {
   assert.deepEqual(inferWhen(tokenizeBrief('admin dashboard')), ['dashboard', 'data-table']);
   assert.deepEqual(inferWhen(tokenizeBrief('sign in page')), ['auth']);
   assert.deepEqual(inferWhen(tokenizeBrief('a bakery')), []);
+  assert.deepEqual(inferWhen(tokenizeBrief('team chat app')), ['messaging', 'navigation']);
+  assert.deepEqual(inferWhen(tokenizeBrief('landing page for a chat app')), ['landing']);
 });
 
 test('a real app screen outranks a marketing page for an app job', () => {

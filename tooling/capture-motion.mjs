@@ -340,8 +340,8 @@ async function cursorProbe(page) {
   } catch (e) { return []; }
 }
 
-async function entrancePass({ browser, url, viewport, UA }) {
-  const ctx = await browser.newContext({ userAgent: UA, viewport });
+async function entrancePass({ browser, url, viewport, UA, storageState }) {
+  const ctx = await browser.newContext({ userAgent: UA, viewport, storageState });
   await ctx.addInitScript(PROBE_INIT);
   const out = { effects: [], staggered: false, probe: null, error: null };
   try {
@@ -390,7 +390,8 @@ export async function captureMotion({ browser, page, url, slug, shotDir, viewpor
   motion.interactive = await page.evaluate(interactiveCatalog).catch(() => ({}));
 
   // entrance / load choreography (fresh context to catch the load).
-  const entrance = await entrancePass({ browser, url, viewport, UA });
+  // It keeps the refused consent, so a banner sliding in is not read as the site's own motion.
+  const entrance = await entrancePass({ browser, url, viewport, UA, storageState: await page.context().storageState() });
   motion.entrance = entrance.effects;
 
   const fp = motion.fingerprint || {};
