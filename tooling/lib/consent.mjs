@@ -50,15 +50,17 @@ export async function refuseConsent(page) {
 }
 
 async function dismiss(page, box) {
-  const buttons = await box.$$(BUTTONS);
+  const buttons = [];
+  for (const b of await box.$$(BUTTONS)) if (await b.isVisible()) buttons.push(b);
   const labels = await Promise.all(buttons.map((b) => b.evaluate((el) => el.textContent.trim() || el.value || el.getAttribute('aria-label') || '')));
   const pick = consentChoice(labels) ?? (await box.evaluate((el, known) => el.matches(known), KNOWN) ? -1 : null);
   if (pick === null) return null;
   if (pick !== -1) {
-    await buttons[pick].click({ timeout: 2000 }).catch(() => {}); // covered or detached: hidden below
-    await page.waitForTimeout(700); // its own exit animation
-    if (!(await box.isVisible().catch(() => false))) return 'refused';
+    const clicked = await buttons[pick].click({ timeout: 2000 }).then(() => true, () => false); // false: covered or moving
+    await page.waitForTimeout(700); // the banner's own exit animation
+    // judged by the button: the box itself can be a wrapper with no size of its own
+    if (clicked && !(await buttons[pick].isVisible())) return 'refused';
   }
-  await box.evaluate((el) => el.style.setProperty('display', 'none', 'important')).catch(() => {}); // gone by itself
+  await box.evaluate((el) => el.style.setProperty('display', 'none', 'important'));
   return 'hidden';
 }
