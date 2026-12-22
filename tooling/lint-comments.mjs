@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Fails on comments that restate the code, tell its history or excuse a workaround.
+ * Fails on comments that stand in for clear code; RULES lists the kinds and what to do about each.
  * A comment with an https link passes: it points at the outside fact that makes it necessary.
  *
- * node tooling/lint-comments.mjs            # every tracked source file
+ * node tooling/lint-comments.mjs            # every source file git does not ignore
  * node tooling/lint-comments.mjs <file...>
  */
 import { execFileSync } from 'node:child_process';
@@ -80,7 +80,7 @@ export function lintComments(name, src) {
 
 if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
   const named = process.argv.slice(2);
-  const files = (named.length ? named : execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n'))
+  const files = (named.length ? named : execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' }).split('\n'))
     .filter((f) => TOKENS[extname(f)] && existsSync(f));
   let count = 0;
   for (const f of files) for (const x of lintComments(f, readFileSync(f, 'utf8'))) {
