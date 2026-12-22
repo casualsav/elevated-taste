@@ -390,7 +390,7 @@ export async function captureMotion({ browser, page, url, slug, shotDir, viewpor
   motion.interactive = await page.evaluate(interactiveCatalog).catch(() => ({}));
 
   // entrance / load choreography (fresh context to catch the load).
-  // It keeps the refused consent, so a banner sliding in is not read as the site's own motion.
+  // A consent refused on the main page carries over, so its banner does not slide in here again.
   const entrance = await entrancePass({ browser, url, viewport, UA, storageState: await page.context().storageState() });
   motion.entrance = entrance.effects;
 
