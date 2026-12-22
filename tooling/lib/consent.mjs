@@ -55,12 +55,14 @@ async function dismiss(page, box) {
   const labels = await Promise.all(buttons.map((b) => b.evaluate((el) => el.textContent.trim() || el.value || el.getAttribute('aria-label') || '')));
   const pick = consentChoice(labels) ?? (await box.evaluate((el, known) => el.matches(known), KNOWN) ? -1 : null);
   if (pick === null) return null;
+  let pressed = false;
   if (pick !== -1) {
-    const clicked = await buttons[pick].click({ timeout: 2000 }).then(() => true, () => false); // false: covered or moving
+    pressed = await buttons[pick].click({ timeout: 2000 }).then(() => true, () => false); // false: covered or moving
     await page.waitForTimeout(700); // the banner's own exit animation
-    // judged by the button: the box itself can be a wrapper with no size of its own
-    if (clicked && !(await buttons[pick].isVisible())) return 'refused';
+    await page.waitForLoadState(); // some sites reload to apply the choice
   }
-  await box.evaluate((el) => el.style.setProperty('display', 'none', 'important'));
-  return 'hidden';
+  // hidden either way: a press can leave a "saved" note, or do nothing
+  await box.evaluate((el) => el.style.setProperty('display', 'none', 'important'))
+    .catch((e) => console.warn(`  consent banner left with its page: ${e.message.split('\n')[0]}`));
+  return pressed ? 'refused' : 'hidden';
 }
