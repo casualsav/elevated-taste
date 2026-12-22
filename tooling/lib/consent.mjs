@@ -59,7 +59,7 @@ async function dismiss(page, box) {
   if (pick !== -1) {
     pressed = await buttons[pick].click({ timeout: 2000 }).then(() => true, () => false); // false: covered or moving
     await page.waitForTimeout(700); // the banner's own exit animation
-    await page.waitForLoadState(); // some sites reload to apply the choice
+    await page.waitForLoadState('domcontentloaded'); // some sites reload to apply the choice
   }
   // hidden either way: a press can leave a "saved" note, or do nothing
   await box.evaluate((el) => el.style.setProperty('display', 'none', 'important'))
