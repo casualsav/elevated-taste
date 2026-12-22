@@ -45,6 +45,16 @@ export function pluginHookShadowed(name, projectRepo = process.env.CLAUDE_PROJEC
   try { return readFileSync(join(homedir(), '.claude', 'settings.json'), 'utf8').includes(name); } catch { return false; }
 }
 
+/**
+ * Does this project use the house tokens: the taste repo itself, a vendored install, or a mix
+ * locked by exemplar-preset.mjs? Anywhere else `var(--space-4)` does not exist, so the lint's
+ * token rules would ask for something the project cannot do.
+ */
+export function hasHouseTokens(projectRepo, tastePath) {
+  return tastePath === projectRepo
+    || ['taste.tokens.css', 'taste.lock.json', join('.claude', 'skills', 'web-design-taste')].some((p) => existsSync(join(projectRepo, p)));
+}
+
 export function tasteRepo(projectRepo) {
   // Installed as a plugin: the plugin root is a full copy of the taste repo.
   const plugin = pluginRoot();

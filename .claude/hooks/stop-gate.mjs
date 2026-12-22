@@ -6,14 +6,17 @@
  * this session (the UNION across sessions — see lib/scope.mjs: a sub-agent worker writes under
  * a different session_id but never fires Stop, so its files must land in the LEAD's gate).
  * Checks that feed one gate:
- *   1. the static design-lint (re-lints FRESH, so a fix clears the gate),
+ *   1. the static design-lint (re-lints FRESH, so a fix clears the gate), held only to what this
+ *      session added: errors already in the file before its first edit never block,
  *   2. a runtime mobile-overflow check that renders standalone HTML at 375px and flags any
  *      horizontal smush/clip (./lib/responsive-check.mjs — best-effort, fail-open),
  *   3. a build-scale LOCK COVERAGE check: when the session is build-scale — ≥2 UI files, OR a
  *      whole-file Write happened, OR any single file was edited ≥4 times (an edit-heavy
  *      single-file rewrite IS a build even though only one file is touched) — `taste.lock.json`
  *      must name ≥2 distinct donor exemplars, cover `motion` (or carry a `motionWaiver`), and
- *      set `layout.archetype` to one of the controlled archetypes (or carry a `layoutWaiver`),
+ *      set `layout.archetype` to one of the controlled archetypes (or carry a `layoutWaiver`).
+ *      Asked where the look is being decided: a project on the house tokens, or one with no UI
+ *      yet. An app with its own design system keeps it; a new component there needs no donors,
  *   4. a build-scale LOCK-USED cross-check: taste.lock.json is self-attested, so when a lock +
  *      taste.tokens.css exist we confirm at least one of the preset's `--vars` is actually
  *      referenced (`var(--name)`) somewhere in the shipped files — a lock nobody applied is a
@@ -42,15 +45,15 @@
  *   - any internal error → allow (fail-open)
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { dirname, resolve, join, relative } from 'node:path';
+import { dirname, extname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  readScope, writeScope, sessionFiles, maxEdits,
+  readScope, writeScope, sessionFiles, maxEdits, wroteWhole, fileBefore, filesBefore,
   getBlocks, setBlocks, getFlag, setFlag, getTotalBlocks, bumpTotalBlocks,
 } from './lib/scope.mjs';
 import { checkResponsive } from './lib/responsive-check.mjs';
 import { captureShots } from './lib/screenshot.mjs';
-import { pluginHookShadowed, tasteRepo } from './lib/taste-repo.mjs';
+import { hasHouseTokens, pluginHookShadowed, tasteRepo } from './lib/taste-repo.mjs';
 
 // Installed both as a plugin and in this project (or globally)? Only the non-plugin copy runs.
 if (pluginHookShadowed('stop-gate.mjs')) process.exit(0);
@@ -187,20 +190,25 @@ async function main() {
   catch { return allow(); } // resolved-looking but import still failed → fail-open
 
   // re-lint fresh; collect error-level findings per file
+  const adopted = hasHouseTokens(REPO, TASTE.path);
+  const entries = new Map(scoped.entries.map((e) => [e.file, e]));
   const failing = [];
   for (const file of files) {
     if (!engine.shouldLint(file)) continue;
     let findings = [];
-    try { findings = engine.lintFile(file, { repo: TASTE.path }); } catch { continue; }
+    try {
+      findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: adopted || null, baseline: fileBefore(REPO, entries.get(file)) });
+    } catch { continue; }
     const errs = findings.filter((f) => f.level === 'error');
     if (errs.length) failing.push({ file, errs });
   }
 
-  // Build scale: ≥2 UI files, OR a whole-file Write (scope.build), OR any file edited ≥4 times
+  // Build scale: ≥2 UI files, OR a whole-file Write, OR any file edited ≥4 times
   // (an edit-heavy single-file rewrite is a build even when only one file is touched).
-  const buildScale = files.length >= BUILD_SCALE || !!scope.build || maxEdits(scoped) >= EDIT_HEAVY;
+  const buildScale = files.length >= BUILD_SCALE || wroteWhole(scoped) || maxEdits(scoped) >= EDIT_HEAVY;
 
-  if (buildScale) {
+  const hadUi = (filesBefore(REPO, scoped) || []).some((f) => engine.UI_EXT.has(extname(f).toLowerCase()));
+  if (buildScale && (adopted || !hadUi)) {
     let lockCheck;
     try { lockCheck = checkLockCoverage(REPO); } catch { lockCheck = { ok: true }; } // fail-open
     if (!lockCheck.ok) {
@@ -297,7 +305,7 @@ async function main() {
 
   block(
     `Design Stop-gate — not done yet. ${total} issue(s) remain in UI file(s) you edited this session:\n\n${detail}\n\n` +
-    `Fix every ✗ — use var(--token) names (see .claude/skills/web-design-taste/references/anti-patterns.md and /tokens); for mobile-overflow, make the section reflow at 375px (clamp(), flex-wrap, restack to one column) so it doesn't clip. Then finish.\n${RUBRIC}`
+    `Fix every ✗${adopted ? ' — use var(--token) names (see the web-design-taste skill\'s references/anti-patterns.md and /tokens)' : ' (see the web-design-taste skill\'s references/anti-patterns.md)'}; for mobile-overflow, make the section reflow at 375px (clamp(), flex-wrap, restack to one column) so it doesn't clip. Then finish.\n${RUBRIC}`
   );
 }
 

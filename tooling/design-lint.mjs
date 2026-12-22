@@ -160,12 +160,24 @@ function displayFontSize(value) {
   return px != null && px >= DISPLAY_PX;
 }
 
-const _tokensByRepo = new Map(); // keyed by repo so the engine can serve more than one root per process
-export function loadTokens(repo = REPO) {
-  if (_tokensByRepo.has(repo)) return _tokensByRepo.get(repo);
-  let raw = {};
-  try { raw = JSON.parse(readFileSync(join(repo, 'tokens', 'tokens.json'), 'utf8')); } catch { /* fail-open */ }
-  const flat = flatten(raw);
+/** The values a project really has: its own built taste.tokens.css (a locked mix overrides the
+ *  house scale), else the house tokens. */
+function tokenValues(repo, project) {
+  try {
+    const css = readFileSync(join(project, 'taste.tokens.css'), 'utf8');
+    return Object.fromEntries([...css.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+  } catch { /* no locked mix in this project (or no project given) */ }
+  try { return flatten(JSON.parse(readFileSync(join(repo, 'tokens', 'tokens.json'), 'utf8'))); } catch { return {}; } // fail-open
+}
+
+const _tokensByRoot = new Map(); // keyed by repo + project so the engine can serve more than one root per process
+export function loadTokens(repo = REPO, project = '') {
+  const key = `${repo}\n${project}`;
+  if (!_tokensByRoot.has(key)) _tokensByRoot.set(key, tokenMaps(tokenValues(repo, project)));
+  return _tokensByRoot.get(key);
+}
+
+function tokenMaps(flat) {
   const t = {
     color: new Map(), varColor: new Map(),
     px: { text: new Map(), space: new Map(), radius: new Map(), container: new Map() },
@@ -182,7 +194,6 @@ export function loadTokens(repo = REPO) {
     if (t.px[group]) { const px = toPx(value); if (px != null && !t.px[group].has(px)) t.px[group].set(px, name); }
     if (t.str[group]) { const s = normStr(value); if (s && !t.str[group].has(s)) t.str[group].set(s, name); }
   }
-  _tokensByRepo.set(repo, t);
   return t;
 }
 
@@ -217,8 +228,33 @@ function strGroupFor(prop) {
 // ─────────────────────────────────────────────────────────────────────────────
 // the lint
 // ─────────────────────────────────────────────────────────────────────────────
+/**
+ * opts: `repo` (where tokens.json lives) · `project` (whose taste.tokens.css overrides it) ·
+ * `houseTokens`: true = the project uses the house tokens (default), false = advise only,
+ * null = it has none, so the rules that point at one are off · `baseline` = the file as it was
+ * before this session: only findings that are not already in it are returned.
+ */
 export function lintText(name, text, opts = {}) {
-  const T = opts.tokens || loadTokens(opts.repo);
+  const found = collect(name, text, opts);
+  return capAndSort(opts.baseline ? introduced(found, collect(name, opts.baseline, opts)) : found);
+}
+
+// one verdict per file, with counts in the message: a changed count is not a new finding
+const WHOLE_FILE = new Set(['single-font', 'flat-type-hierarchy', 'monotonous-spacing', 'numbered-section-markers', 'aphoristic-cadence']);
+function introduced(found, before) {
+  const key = (f) => (WHOLE_FILE.has(f.rule) ? f.rule : `${f.rule}\n${f.message}`);
+  const known = new Map();
+  for (const f of before) known.set(key(f), (known.get(key(f)) || 0) + 1);
+  return found.filter((f) => {
+    const n = known.get(key(f)) || 0;
+    if (n) known.set(key(f), n - 1);
+    return !n;
+  });
+}
+
+function collect(name, text, opts) {
+  const hasTokens = opts.houseTokens !== null;
+  const T = opts.tokens || (hasTokens ? loadTokens(opts.repo, opts.project) : tokenMaps({}));
   const ext = extname(name).toLowerCase();
   const isCss = ['.css', '.scss', '.sass', '.less'].includes(ext);
   const isScript = ['.jsx', '.tsx', '.ts', '.js', '.mjs', '.cjs'].includes(ext);
@@ -368,9 +404,9 @@ export function lintText(name, text, opts = {}) {
           `\`${lit}\` equals a token — use var(--${tok}).`, `var(--${tok})`);
       } else if (opaque && ((c.r === 0 && c.g === 0 && c.b === 0) || (c.r === 255 && c.g === 255 && c.b === 255))) {
         const dark = c.r === 0;
-        add('error', 'pure-bw', 'anti-patterns §4', absIndex,
-          `pure ${dark ? 'black' : 'white'} \`${lit}\` kills depth — use var(--color-${dark ? 'fg' : 'bg'}) (off-${dark ? 'black' : 'white'}).`,
-          `var(--color-${dark ? 'fg' : 'bg'})`);
+        add(hasTokens ? 'error' : 'warn', 'pure-bw', 'anti-patterns §4', absIndex,
+          `pure ${dark ? 'black' : 'white'} \`${lit}\` kills depth — use ${hasTokens ? `var(--color-${dark ? 'fg' : 'bg'}) (off-${dark ? 'black' : 'white'})` : `an off-${dark ? 'black' : 'white'} from this project's palette`}.`,
+          hasTokens ? `var(--color-${dark ? 'fg' : 'bg'})` : null);
       } else if (opaque && !inRanges(absIndex, customPropRanges)) {
         add('warn', 'raw-color', 'tokens.json', absIndex,
           `hardcoded color \`${lit}\` — tokenize it or use an existing var(--color-*).`);
@@ -426,9 +462,10 @@ export function lintText(name, text, opts = {}) {
 
   // default-palette Tailwind color classes (bg-purple-500, text-slate-400 …) — a
   // high-precision tell: the house tokens never produce these utility names, so any hit is a
-  // developer reaching past the token layer. Error. Scans class/className attr values and the
+  // developer reaching past the token layer. In a project without the tokens the default palette
+  // may well BE its design system, so the rule is off there. Scans class/className attr values and the
   // string args of clsx()/cn(); the utility prefix + named-palette + numeric shade is the tell.
-  if (!isCss) {
+  if (!isCss && hasTokens) {
     const TW_PALETTE = /\b(text|bg|border|ring|fill|stroke|from|via|to|divide|outline|shadow|accent|caret|decoration)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/g;
     // regions that hold utility class strings: class=/className= attrs and clsx/cn(...) calls
     const classRegions = [];
@@ -441,7 +478,7 @@ export function lintText(name, text, opts = {}) {
     const inClass = (i) => classRegions.some(([a, b]) => i >= a && i < b);
     for (const m of text.matchAll(TW_PALETTE)) {
       if (!inClass(m.index)) continue;
-      add('error', 'tw-default-palette', 'tokens.json', m.index,
+      add(tokenLevel, 'tw-default-palette', 'tokens.json', m.index,
         `\`${m[0]}\` is a default Tailwind palette color — use token-named classes from tokens/tailwind.preset.mjs (bg-surface, text-muted, …) or var(--token).`);
     }
   }
@@ -719,8 +756,7 @@ export function lintText(name, text, opts = {}) {
     add('warn', 'reduced-motion', 'anti-patterns §5', i, 'motion present but no prefers-reduced-motion fallback.');
   }
 
-  // dedupe by rule+line, cap per rule
-  return capAndSort(findings);
+  return findings;
 }
 
 function resolveColor(raw, T) {
@@ -737,6 +773,7 @@ function contrast(a, b) {
   const la = relLum(a), lb = relLum(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
+/** dedupe by rule+line, cap per rule */
 function capAndSort(findings) {
   const byRule = new Map();
   const kept = [];
