@@ -45,10 +45,10 @@
  *   - any internal error → allow (fail-open)
  */
 import { readFileSync, existsSync } from 'node:fs';
-import { dirname, extname, resolve, join, relative } from 'node:path';
+import { dirname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  readScope, writeScope, sessionFiles, maxEdits, wroteWhole, fileBefore, filesBefore,
+  readScope, writeScope, sessionFiles, maxEdits, wroteWhole, hadUiBefore,
   getBlocks, setBlocks, getFlag, setFlag, getTotalBlocks, bumpTotalBlocks,
 } from './lib/scope.mjs';
 import { checkResponsive } from './lib/responsive-check.mjs';
@@ -197,7 +197,7 @@ async function main() {
     if (!engine.shouldLint(file)) continue;
     let findings = [];
     try {
-      findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: adopted || null, baseline: fileBefore(REPO, entries.get(file)) });
+      findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: adopted || null, baseline: entries.get(file).before });
     } catch { continue; }
     const errs = findings.filter((f) => f.level === 'error');
     if (errs.length) failing.push({ file, errs });
@@ -207,8 +207,7 @@ async function main() {
   // (an edit-heavy single-file rewrite is a build even when only one file is touched).
   const buildScale = files.length >= BUILD_SCALE || wroteWhole(scoped) || maxEdits(scoped) >= EDIT_HEAVY;
 
-  const hadUi = (filesBefore(REPO, scoped) || []).some((f) => engine.UI_EXT.has(extname(f).toLowerCase()));
-  if (buildScale && (adopted || !hadUi)) {
+  if (buildScale && (adopted || !hadUiBefore(scoped))) {
     let lockCheck;
     try { lockCheck = checkLockCoverage(REPO); } catch { lockCheck = { ok: true }; } // fail-open
     if (!lockCheck.ok) {

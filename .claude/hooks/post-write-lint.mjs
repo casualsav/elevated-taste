@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { addFile, fileBefore, writeScope, readScope, getFlag, setFlag } from './lib/scope.mjs';
+import { addFile, writeScope, readScope, getFlag, setFlag } from './lib/scope.mjs';
 import { hasHouseTokens, pluginHookShadowed, tasteRepo } from './lib/taste-repo.mjs';
 
 // Installed both as a plugin and in this project (or globally)? Only the non-plugin copy runs.
@@ -61,13 +61,12 @@ async function main() {
   catch { return repoWarn(input.session_id); } // engine missing → warn once, then fail-open
   if (!engine.shouldLint(file)) return exit0();
 
-  // record the touched UI file for the Stop-gate (even when clean — it's "in scope");
-  // a whole-file Write is a rewrite, so the Stop-gate treats the session as build-scale
-  const { entry } = addFile(REPO, input.session_id, file, { wrote: input.tool_name === 'Write' });
-
   let findings = [];
   try {
-    findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: hasHouseTokens(REPO, TASTE.path) || null, baseline: fileBefore(REPO, entry) });
+    // record the touched UI file for the Stop-gate (even when clean — it's "in scope");
+    // a whole-file Write is a rewrite, so the Stop-gate treats the session as build-scale
+    const entry = addFile(REPO, input, engine.UI_EXT);
+    findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: hasHouseTokens(REPO, TASTE.path) || null, baseline: entry.before });
   } catch { return exit0(); }
   if (!findings.length) return exit0();
 

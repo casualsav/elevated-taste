@@ -13,7 +13,8 @@
  * Shape:
  *   { entries: [{ file, sid, ts, edits,      // one row per touched UI file, any session
  *                 wrote,                       //   a whole-file Write happened (a build, not a fix)
- *                 base }],                     //   HEAD when it was first touched
+ *                 before,                      //   its text before the first edit (null: a new file)
+ *                 hadUi }],                    //   the project already had UI files by then
  *     blocks:  { <sid>: n },                  // give-up counter — PER-sid (only the session
  *                                             //   being blocked increments its own count)
  *     flags:   { <sid>: { respNoted, visualNoted, repoUnresolvedNoted, ... } } }  // per-sid one-shots
@@ -22,16 +23,16 @@
  * can't gate a fresh unrelated session. Per-sid `blocks`/`flags` keep the give-up valve and
  * one-time notices scoped to the session actually being acted on.
  *
- * `base` is what "before this session" means: the gate lints that version too and holds the
- * session only to findings it added, so a one-line fix never inherits a legacy file's backlog,
- * and committing midway hides nothing.
+ * `before` and `hadUi` are recorded at the first touch: the gate lints `before` too and holds
+ * the session only to findings it added, so a one-line fix never inherits a legacy file's
+ * backlog, and committing midway hides nothing.
  *
  * Stored under .claude/.cache/ (gitignored). All failures are swallowed — fail-open. An
  * OLD-format file (per-sid path, or a bare {files,blocks} object) must not crash anything:
  * readScope() normalizes anything it can't understand to a fresh empty state.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const dir = (repo) => join(repo, '.claude', '.cache');
@@ -69,39 +70,45 @@ function prune(entries) {
   return entries.filter((e) => typeof e.ts === 'number' && e.ts >= cutoff);
 }
 
-/** stdout of a git command in `repo`, or null (not a repo, no such commit or file). */
-function git(repo, ...args) {
-  const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 32e6 });
-  return r.status === 0 ? r.stdout : null;
+/** A file's text before the tool call that is being reported; null when the call created it. */
+function textBefore(file, { tool_input: input = {}, tool_response: response }) {
+  if (typeof response?.originalFile === 'string') return response.originalFile;
+  const edits = input.edits || [input];
+  if (typeof edits[0]?.old_string !== 'string') return null;
+  // the result omits the original of a larger file: undo the edits on what is there now
+  return edits.reduceRight((text, e) => (e.new_string ? text.replace(e.new_string, () => e.old_string) : text), readFileSync(file, 'utf8'));
 }
 
-/** The file as it was before the session first touched it; null for a new file. */
-export function fileBefore(repo, entry) {
-  return entry?.base ? git(repo, 'show', `${entry.base}:./${relative(repo, entry.file).replace(/\\/g, '/')}`) : null;
+/** Does the project's last commit hold a file with one of these extensions? */
+function committedUi(repo, uiExt) {
+  const r = spawnSync('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd: repo, encoding: 'utf8', maxBuffer: 32e6 });
+  return r.status === 0 && r.stdout.split('\n').some((f) => uiExt.has(extname(f).toLowerCase()));
 }
 
-/** Paths the project held before the session first touched it; null when git can't say. */
-export function filesBefore(repo, scope) {
-  const base = recent(scope).find((e) => e.base)?.base;
-  return base ? (git(repo, 'ls-tree', '-r', '--name-only', base) ?? '').split('\n') : null;
-}
-
-/** Upsert a touched UI file: bump `edits` + refresh `ts` on repeat, else append. Returns the
- *  scope and the file's entry. */
-export function addFile(repo, sid, file, { wrote = false } = {}) {
-  const abs = resolve(repo, file);
+/** Upsert the UI file a tool call just touched (`input` is the hook's own input): bump `edits` +
+ *  refresh `ts` on repeat, else append. Returns the file's entry. */
+export function addFile(repo, input, uiExt) {
+  const sid = input.session_id;
+  const abs = resolve(repo, input.tool_input.file_path);
   const s = readScope(repo);
   s.entries = prune(s.entries);
   let entry = s.entries.find((e) => e.file === abs);
   if (entry) { entry.edits = (entry.edits || 1) + 1; entry.ts = Date.now(); entry.sid = sid; }
-  else { entry = { file: abs, sid, ts: Date.now(), edits: 1, base: git(repo, 'rev-parse', 'HEAD')?.trim() }; s.entries.push(entry); }
-  if (wrote) entry.wrote = true;
+  else {
+    const before = textBefore(abs, input);
+    entry = { file: abs, sid, ts: Date.now(), edits: 1, before, hadUi: before !== null || committedUi(repo, uiExt) };
+    s.entries.push(entry);
+  }
+  if (input.tool_name === 'Write') entry.wrote = true;
   writeScope(repo, s);
-  return { scope: s, entry };
+  return entry;
 }
 
 /** Entries inside the recent window: an older build can't gate this session. */
 const recent = (scope) => prune(scope.entries || []);
+
+/** Did the project have UI before this build began, i.e. at its first touched file? */
+export const hadUiBefore = (scope) => !!recent(scope)[0]?.hadUi;
 
 /** A whole-file Write happened within the recent window (build-scale signal). */
 export const wroteWhole = (scope) => recent(scope).some((e) => e.wrote);
