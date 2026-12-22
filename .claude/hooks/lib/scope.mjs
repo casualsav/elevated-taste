@@ -27,7 +27,7 @@
  * the session only to findings it added, so a one-line fix never inherits a legacy file's
  * backlog, and committing midway hides nothing.
  *
- * Stored under .claude/.cache/ (gitignored). All failures are swallowed — fail-open. An
+ * Stored under .claude/.cache/, which ignores itself so it never shows up in the project's git. All failures are swallowed — fail-open. An
  * OLD-format file (per-sid path, or a bare {files,blocks} object) must not crash anything:
  * readScope() normalizes anything it can't understand to a fresh empty state.
  */
@@ -60,6 +60,7 @@ export function readScope(repo) {
 export function writeScope(repo, data) {
   try {
     mkdirSync(dir(repo), { recursive: true });
+    writeFileSync(join(dir(repo), '.gitignore'), '*\n');
     writeFileSync(scopePath(repo), JSON.stringify(normalize(data)));
   } catch { /* fail-open */ }
 }
