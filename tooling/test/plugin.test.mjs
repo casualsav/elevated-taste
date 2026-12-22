@@ -23,11 +23,18 @@ test('marketplace lists this repo as the web-design-taste plugin', () => {
 
 test('every path plugin.json names exists', () => {
   const p = json('.claude-plugin/plugin.json');
-  assert.match(p.version, /^\d+\.\d+\.\d+$/);
   for (const key of ['skills', 'commands', 'agents', 'hooks']) {
     for (const rel of asList(p[key])) assert.ok(existsSync(join(ROOT, rel)), `${key}: ${rel}`);
   }
   for (const rel of asList(p.agents)) assert.match(rel, /\.md$/, 'agents take files, not directories');
+});
+
+// Claude Code replaces an installed plugin only when its computed version changes. A pinned
+// `version` freezes every install; without one the version is the commit, so each site the
+// weekly run lands reaches the people who installed the plugin.
+test('no version is pinned, so installs follow main', () => {
+  assert.equal(json('.claude-plugin/plugin.json').version, undefined);
+  for (const e of json('.claude-plugin/marketplace.json').plugins) assert.equal(e.version, undefined, e.name);
 });
 
 test('plugin hooks run scripts that exist, via CLAUDE_PLUGIN_ROOT', () => {
