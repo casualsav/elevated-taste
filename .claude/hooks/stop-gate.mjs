@@ -5,7 +5,7 @@
  * session_id and never fires Stop (lib/scope.mjs).
  *
  * TASTE_GATE=off disables the gate; TASTE_RESPONSIVE=off skips only the 375px check.
- * Any internal error, or a missing Chromium, allows the stop.
+ * An internal error allows the stop; a missing Chromium skips only the two checks that render.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, join, relative } from 'node:path';
