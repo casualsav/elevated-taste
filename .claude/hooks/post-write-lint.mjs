@@ -4,7 +4,8 @@
  *
  * On every edit to a UI file (HTML/CSS/JSX/TSX/Vue/Svelte): run the design-lint engine
  * and surface findings back to Claude as advisory context (non-blocking). Also record the
- * file into the session scope so the Stop-gate can re-lint it before "done".
+ * file into the session scope so the Stop-gate can re-lint it before "done". Only findings this
+ * session added are shown: the ones already in the file belong to another change.
  *
  * Fail-open everywhere: bad input, non-UI file, import/lint error, or TASTE_GATE=off → exit
  * 0 silently. This hook never blocks; the Stop-gate is the only gate (it re-lints fresh).
@@ -17,8 +18,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { addFile, writeScope, readScope, getFlag, setFlag } from './lib/scope.mjs';
-import { pluginHookShadowed, tasteRepo } from './lib/taste-repo.mjs';
+import { addFile, fileBefore, writeScope, readScope, getFlag, setFlag } from './lib/scope.mjs';
+import { hasHouseTokens, pluginHookShadowed, tasteRepo } from './lib/taste-repo.mjs';
 
 // Installed both as a plugin and in this project (or globally)? Only the non-plugin copy runs.
 if (pluginHookShadowed('post-write-lint.mjs')) process.exit(0);
@@ -60,20 +61,21 @@ async function main() {
   catch { return repoWarn(input.session_id); } // engine missing → warn once, then fail-open
   if (!engine.shouldLint(file)) return exit0();
 
-  let findings = [];
-  try { findings = engine.lintFile(file, { repo: TASTE.path }); } catch { return exit0(); }
-
   // record the touched UI file for the Stop-gate (even when clean — it's "in scope");
   // a whole-file Write is a rewrite, so the Stop-gate treats the session as build-scale
-  const scope = addFile(REPO, input.session_id, file);
-  if (input.tool_name === 'Write' && !scope.build) writeScope(REPO, { ...scope, build: true });
+  const { entry } = addFile(REPO, input.session_id, file, { wrote: input.tool_name === 'Write' });
+
+  let findings = [];
+  try {
+    findings = engine.lintFile(file, { repo: TASTE.path, project: REPO, houseTokens: hasHouseTokens(REPO, TASTE.path) || null, baseline: fileBefore(REPO, entry) });
+  } catch { return exit0(); }
   if (!findings.length) return exit0();
 
   const e = engine.errorCount(findings), w = engine.warnCount(findings);
   let rel; try { rel = relative(REPO, file) || file; } catch { rel = file; }
   const body = findings.map((f) => `  ${f.level === 'error' ? '✗' : '·'} L${f.line} ${f.rule} — ${f.message}`).join('\n');
   const tail = e
-    ? `Fix the ✗ errors before calling this done — the Stop-gate re-lints and will block otherwise. Use var(--token) names (see /tokens) and .claude/skills/web-design-taste/references/anti-patterns.md. If the brief deliberately wants one, say so out loud.`
+    ? `Fix the ✗ errors before calling this done — the Stop-gate re-lints and will block otherwise. The reasons are in the web-design-taste skill's references/anti-patterns.md. If the brief deliberately wants one, say so out loud.`
     : `Warnings are advisory — apply the ones that fit.`;
   const additionalContext = `design-lint · ${rel} · ${e} error(s), ${w} warning(s)\n${body}\n${tail}`;
 

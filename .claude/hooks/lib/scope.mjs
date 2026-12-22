@@ -11,22 +11,28 @@
  *   touched within a recent window — a worker-written file lands in the lead's gate.
  *
  * Shape:
- *   { entries: [{ file, sid, ts, edits }],   // one row per touched UI file, any session
+ *   { entries: [{ file, sid, ts, edits,      // one row per touched UI file, any session
+ *                 wrote,                       //   a whole-file Write happened (a build, not a fix)
+ *                 base }],                     //   HEAD when it was first touched
  *     blocks:  { <sid>: n },                  // give-up counter — PER-sid (only the session
  *                                             //   being blocked increments its own count)
- *     build:   bool,                          // any whole-file Write happened this build
  *     flags:   { <sid>: { respNoted, visualNoted, repoUnresolvedNoted, ... } } }  // per-sid one-shots
  *
  * `entries` older than RECENT_MS are pruned on every write, so a stale build from hours ago
  * can't gate a fresh unrelated session. Per-sid `blocks`/`flags` keep the give-up valve and
  * one-time notices scoped to the session actually being acted on.
  *
+ * `base` is what "before this session" means: the gate lints that version too and holds the
+ * session only to findings it added, so a one-line fix never inherits a legacy file's backlog,
+ * and committing midway hides nothing.
+ *
  * Stored under .claude/.cache/ (gitignored). All failures are swallowed — fail-open. An
  * OLD-format file (per-sid path, or a bare {files,blocks} object) must not crash anything:
  * readScope() normalizes anything it can't understand to a fresh empty state.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const dir = (repo) => join(repo, '.claude', '.cache');
 const RECENT_MS = 4 * 60 * 60 * 1000; // 4h — a build older than this can't gate a new session
@@ -41,14 +47,13 @@ function normalize(raw) {
     entries: Array.isArray(s.entries) ? s.entries.filter((e) => e && typeof e.file === 'string') : [],
     blocks: (s.blocks && typeof s.blocks === 'object' && !Array.isArray(s.blocks)) ? s.blocks : {},
     totals: (s.totals && typeof s.totals === 'object' && !Array.isArray(s.totals)) ? s.totals : {},
-    build: !!s.build,
     flags: (s.flags && typeof s.flags === 'object') ? s.flags : {},
   };
 }
 
 export function readScope(repo) {
   try { return normalize(JSON.parse(readFileSync(scopePath(repo), 'utf8'))); }
-  catch { return { entries: [], blocks: {}, build: false, flags: {} }; }
+  catch { return normalize(null); }
 }
 
 export function writeScope(repo, data) {
@@ -64,41 +69,51 @@ function prune(entries) {
   return entries.filter((e) => typeof e.ts === 'number' && e.ts >= cutoff);
 }
 
-/** Upsert a touched UI file: bump `edits` + refresh `ts` on repeat, else append. Returns scope. */
-export function addFile(repo, sid, file) {
+/** stdout of a git command in `repo`, or null (not a repo, no such commit or file). */
+function git(repo, ...args) {
+  const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 32e6 });
+  return r.status === 0 ? r.stdout : null;
+}
+
+/** The file as it was before the session first touched it; null for a new file. */
+export function fileBefore(repo, entry) {
+  return entry?.base ? git(repo, 'show', `${entry.base}:./${relative(repo, entry.file).replace(/\\/g, '/')}`) : null;
+}
+
+/** Paths the project held before the session first touched it; null when git can't say. */
+export function filesBefore(repo, scope) {
+  const base = recent(scope).find((e) => e.base)?.base;
+  return base ? (git(repo, 'ls-tree', '-r', '--name-only', base) ?? '').split('\n') : null;
+}
+
+/** Upsert a touched UI file: bump `edits` + refresh `ts` on repeat, else append. Returns the
+ *  scope and the file's entry. */
+export function addFile(repo, sid, file, { wrote = false } = {}) {
   const abs = resolve(repo, file);
   const s = readScope(repo);
   s.entries = prune(s.entries);
-  const hit = s.entries.find((e) => e.file === abs);
-  if (hit) { hit.edits = (hit.edits || 1) + 1; hit.ts = Date.now(); hit.sid = sid; }
-  else s.entries.push({ file: abs, sid, ts: Date.now(), edits: 1 });
+  let entry = s.entries.find((e) => e.file === abs);
+  if (entry) { entry.edits = (entry.edits || 1) + 1; entry.ts = Date.now(); entry.sid = sid; }
+  else { entry = { file: abs, sid, ts: Date.now(), edits: 1, base: git(repo, 'rev-parse', 'HEAD')?.trim() }; s.entries.push(entry); }
+  if (wrote) entry.wrote = true;
   writeScope(repo, s);
-  return s;
+  return { scope: s, entry };
 }
+
+/** Entries inside the recent window: an older build can't gate this session. */
+const recent = (scope) => prune(scope.entries || []);
+
+/** A whole-file Write happened within the recent window (build-scale signal). */
+export const wroteWhole = (scope) => recent(scope).some((e) => e.wrote);
 
 /** Union of files touched within the recent window, any session. */
 export function sessionFiles(scope) {
-  const cutoff = Date.now() - RECENT_MS;
-  const seen = new Set();
-  const out = [];
-  for (const e of scope.entries || []) {
-    if (typeof e.ts !== 'number' || e.ts < cutoff) continue;
-    if (seen.has(e.file)) continue;
-    seen.add(e.file);
-    out.push(e.file);
-  }
-  return out;
+  return [...new Set(recent(scope).map((e) => e.file))];
 }
 
 /** Highest per-entry edit count across the recent window (build-scale signal). */
 export function maxEdits(scope) {
-  const cutoff = Date.now() - RECENT_MS;
-  let m = 0;
-  for (const e of scope.entries || []) {
-    if (typeof e.ts !== 'number' || e.ts < cutoff) continue;
-    if ((e.edits || 1) > m) m = e.edits || 1;
-  }
-  return m;
+  return Math.max(0, ...recent(scope).map((e) => e.edits || 1));
 }
 
 // ── per-sid LIFETIME block counter — never reset, the Stop-gate's hard ceiling ─
