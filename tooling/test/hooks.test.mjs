@@ -2,7 +2,7 @@
 // project, over stdin, one process per event.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -10,12 +10,13 @@ import { test } from 'node:test';
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const LEGACY = '.old { color: #ffffff; padding: 16px; border-left: 4px solid #e11d48; }\n';
 
-function project(files) {
+function project(files, { commit = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hooks-test-'));
   const put = (f, text) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); };
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir });
   for (const [f, text] of Object.entries(files)) put(f, text);
-  git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'start');
+  git('init', '-q');
+  if (commit) { git('add', '-A'); git('commit', '-qm', 'start'); }
   const hook = (name, input) => {
     const r = spawnSync(process.execPath, [join(ROOT, '.claude', 'hooks', name)], {
       input: JSON.stringify({ session_id: 's1', ...input }), encoding: 'utf8',
@@ -26,7 +27,15 @@ function project(files) {
   };
   return {
     dir, git, put,
-    edit(f, text, tool_name = 'Edit') { put(f, text); return hook('post-write-lint.mjs', { tool_name, tool_input: { file_path: join(dir, f) } })?.hookSpecificOutput.additionalContext ?? ''; },
+    edit(f, text, tool_name = 'Edit') {
+      const file_path = join(dir, f);
+      const old = existsSync(file_path) ? readFileSync(file_path, 'utf8') : null;
+      put(f, text);
+      const input = tool_name === 'Write'
+        ? { tool_input: { file_path, content: text }, tool_response: { type: old === null ? 'create' : 'update', originalFile: old } }
+        : { tool_input: { file_path, old_string: old, new_string: text }, tool_response: { originalFile: null } };
+      return hook('post-write-lint.mjs', { tool_name, ...input })?.hookSpecificOutput.additionalContext ?? '';
+    },
     stop: () => hook('stop-gate.mjs', {})?.reason ?? '',
   };
 }
@@ -46,6 +55,21 @@ test('an error the session adds is blocked, even after it commits', () => {
   const reason = p.stop();
   assert.match(reason, /6px solid/);
   assert.ok(!reason.includes('4px solid'), reason);
+});
+
+test('findings that were in the file but never committed are not the session\'s either', () => {
+  const p = project({ 'readme.md': 'x' });
+  p.put('src/a.css', LEGACY);
+  p.edit('src/a.css', `${LEGACY}.new { display: grid; }\n`);
+  assert.equal(p.stop(), '');
+});
+
+test('a new site that commits midway is still asked for its lock', () => {
+  const p = project({}, { commit: false });
+  p.edit('index.html', '<!doctype html><title>x</title><h1>Hi</h1>', 'Write');
+  p.git('add', '-A'); p.git('commit', '-qm', 'first');
+  p.edit('styles.css', 'h1 { display: grid; }', 'Write');
+  assert.match(p.stop(), /lock-coverage/);
 });
 
 test('house-token rules only block a project that has the house tokens', () => {

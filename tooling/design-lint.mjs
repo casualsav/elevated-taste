@@ -21,7 +21,7 @@
  *          raw-color — are downgraded to warn by default since stdin is presumed external
  *          code with its own token system; --house-tokens restores strict repo-internal mode)
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -163,10 +163,10 @@ function displayFontSize(value) {
 /** The values a project really has: its own built taste.tokens.css (a locked mix overrides the
  *  house scale), else the house tokens. */
 function tokenValues(repo, project) {
-  try {
-    const css = readFileSync(join(project, 'taste.tokens.css'), 'utf8');
-    return Object.fromEntries([...css.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
-  } catch { /* no locked mix in this project (or no project given) */ }
+  const mix = project && join(project, 'taste.tokens.css');
+  if (mix && existsSync(mix)) {
+    return Object.fromEntries([...readFileSync(mix, 'utf8').matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+  }
   try { return flatten(JSON.parse(readFileSync(join(repo, 'tokens', 'tokens.json'), 'utf8'))); } catch { return {}; } // fail-open
 }
 
