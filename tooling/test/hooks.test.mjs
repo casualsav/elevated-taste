@@ -36,6 +36,7 @@ function project(files, { commit = true } = {}) {
     },
     wrote: (tool_name, file_path, tool_response) => hook('post-write-lint.mjs', { tool_name, tool_input: { file_path }, tool_response })?.hookSpecificOutput.additionalContext ?? '',
     stop: () => hook('stop-gate.mjs', {})?.reason ?? '',
+    prompt: (prompt, session_id = 's1') => hook('ui-prompt-guard.mjs', { prompt, session_id })?.hookSpecificOutput.additionalContext ?? '',
   };
 }
 
@@ -147,4 +148,23 @@ test('the taste repo runs its own engine, whatever clone a global install points
     assert.equal(tasteRepo(ROOT).path, ROOT);
     assert.equal(tasteRepo(home).path, join(home, 'clone'));
   } finally { process.env.HOME = was; }
+});
+
+test('the full rules come once per session, then a one-line reminder', () => {
+  const p = project({ 'readme.md': 'x' });
+  const first = p.prompt('design a pricing page');
+  assert.match(first, /OWNER RULES/);
+  assert.ok(first.includes(`node ${ROOT}/tooling/build-sheet.mjs`), first);
+  const again = p.prompt('now restyle the landing page hero');
+  assert.match(again, /still apply/);
+  assert.ok(!again.includes('OWNER RULES'), again);
+  assert.match(p.prompt('design a pricing page', 's2'), /OWNER RULES/);
+  assert.equal(p.prompt('<task-notification><summary>Build the landing page hero</summary></task-notification>', 's3'), '');
+});
+
+test('what the hooks remember never shows up in the project\'s git', () => {
+  const p = project({ 'src/a.css': LEGACY });
+  p.prompt('design a pricing page');
+  p.edit('src/a.css', LEGACY);
+  assert.equal(p.git('status', '--porcelain').toString(), '');
 });
