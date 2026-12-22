@@ -539,6 +539,52 @@
       "license_note": "private reference; not redistributed"
     },
     {
+      "slug": "mui-messages",
+      "url": "https://v7.mui.com/joy-ui/getting-started/templates/messages/",
+      "title": "MUI Joy messages (conversation list, thread with bubbles, composer)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "app",
+      "tags": [
+        "app-ui",
+        "chat",
+        "open-source",
+        "light"
+      ],
+      "when_to_use": [
+        "messaging",
+        "navigation"
+      ]
+    },
+    {
+      "slug": "mui-email",
+      "url": "https://v7.mui.com/joy-ui/getting-started/templates/email/",
+      "title": "MUI Joy email (folders, message list, reading pane)",
+      "source": "manual",
+      "directions": [
+        "minimalist"
+      ],
+      "added_by": "human",
+      "added_at": "2026-12-21",
+      "license_note": "private reference; not redistributed",
+      "surface": "app",
+      "tags": [
+        "app-ui",
+        "email",
+        "open-source",
+        "light"
+      ],
+      "when_to_use": [
+        "messaging",
+        "navigation"
+      ]
+    },
+    {
       "slug": "stripe-docs",
       "url": "https://docs.stripe.com/payments/accept-a-payment",
       "title": "Stripe Docs: Accept a payment (three-column guide, tabs, on-page TOC)",

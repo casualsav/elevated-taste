@@ -105,14 +105,17 @@ const TRADES = [
 ];
 export const TAG_SYNONYMS = Object.fromEntries(TRADES.flatMap(([tags, names]) => names.split(' ').map((w) => [w, tags])));
 
-// App screens with no category of their own. They live inside an app's navigation shell, so a
-// real shell is the nearest thing to copy from.
-const APP_WORDS = new Set('screen screens chat messages messaging conversation conversations inbox feed notifications profile calendar kanban editor player tracker tab tabs sidebar'.split(' '));
+// Words that say "a screen inside an app" without naming its job. Such a screen lives in the
+// app's navigation shell, so a real shell is the nearest thing to copy from.
+const APP_WORDS = new Map([
+  ...'chat messages messaging conversation conversations inbox dm dms mailbox'.split(' ').map((w) => [w, ['messaging', 'navigation']]),
+  ...'screen screens feed notifications profile calendar kanban editor player tracker tab tabs sidebar'.split(' ').map((w) => [w, ['navigation']]),
+]);
 
 /** when_to_use categories a brief implies, from WHEN_SYNONYMS (deduped, in brief order). */
 export function inferWhen(briefTokens = []) {
   const named = [...new Set(briefTokens.flatMap((t) => WHEN_SYNONYMS[t] || []))];
-  return named.length || !briefTokens.some((t) => APP_WORDS.has(t)) ? named : ['navigation'];
+  return named.length ? named : [...new Set(briefTokens.flatMap((t) => APP_WORDS.get(t) || []))];
 }
 
 // A brief naming one of these is a public page, whatever app words sit beside it ("landing page

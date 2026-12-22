@@ -27,7 +27,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const QUIET = process.argv.includes('--quiet');
 const CORPORA = ['production', 'expressive'];
 
-export const WHEN_TO_USE = new Set(['landing', 'product-marketing', 'pricing', 'feature-section', 'hero', 'dashboard', 'data-table', 'settings', 'onboarding', 'auth', 'docs', 'changelog', 'blog', 'editorial', 'portfolio', 'agency', 'ecommerce', 'checkout', 'navigation', 'footer', 'forms', 'empty-state', 'brand-experience', 'interactive-showcase', 'hero-spectacle']);
+export const WHEN_TO_USE = new Set(['landing', 'product-marketing', 'pricing', 'feature-section', 'hero', 'dashboard', 'data-table', 'settings', 'onboarding', 'auth', 'docs', 'changelog', 'blog', 'editorial', 'portfolio', 'agency', 'ecommerce', 'checkout', 'navigation', 'footer', 'forms', 'empty-state', 'messaging', 'brand-experience', 'interactive-showcase', 'hero-spectacle']);
 export const DIRECTIONS = new Set(['minimalist', 'brutalist', 'soft', 'editorial', 'expressive']);
 // layout — mirrors the "layout" bullet in distill-prompt.md's controlled retrieval vocabulary;
 // missing is legal (the backfill is in flight across the existing corpus), an unknown value is not.

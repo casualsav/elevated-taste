@@ -41,7 +41,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // hero, footer, …) is intentionally an OPEN FIELD — no nudge, let recency/tie-break decide.
 const WHEN_LAYOUT_FIT = {
   dashboard: ['app-shell', 'dense-grid'], 'data-table': ['dense-grid', 'app-shell'],
-  settings: ['app-shell'], navigation: ['app-shell'],
+  settings: ['app-shell'], navigation: ['app-shell'], messaging: ['app-shell'],
   ecommerce: ['catalog', 'content-grid'], checkout: ['content-grid', 'center-stack'],
   pricing: ['content-grid', 'bento'], 'feature-section': ['bento', 'content-grid'],
   portfolio: ['canvas-immersive', 'collage'], agency: ['canvas-immersive', 'collage', 'scroll-theater'],

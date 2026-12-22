@@ -10,6 +10,8 @@
 //   states       — focus / disabled recipes for interactive elements (Node-driven)
 //   theme        — dark-mode palette (separate prefers-color-scheme: dark context)
 
+import { refuseConsent } from './lib/consent.mjs';
+
 const pickk = (obj, keys) => keys.reduce((o, k) => ((o[k] = obj[k]), o), {});
 
 // ── in-page profiler (serialized; no module-scope refs) ──
@@ -201,6 +203,7 @@ export async function captureTheme(browser, url, UA, viewport, shotDir = null) {
     const p = await ctx.newPage();
     await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await p.waitForTimeout(1500);
+    await refuseConsent(p);
     out.dark = await p.evaluate(() => {
       const css = (el) => getComputedStyle(el);
       const cta = document.querySelector('button, a[class*="btn" i], [class*="button" i]'); const link = document.querySelector('a');
