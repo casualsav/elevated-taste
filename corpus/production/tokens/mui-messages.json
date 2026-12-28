@@ -1,0 +1,65 @@
+{
+  "color": {
+    "bg": "#FFFFFF",
+    "surface": "#FBFCFE",
+    "surface-2": "#F0F4F8",
+    "fg": "#171A1C",
+    "muted": "#555E68",
+    "accent": "#0B6BCB",
+    "roles": {
+      "text-secondary": "#32383E",
+      "text-icon": "#636B74",
+      "border": "#CDD7E1",
+      "divider": "rgba(99,107,116,0.2)",
+      "accent-fg": "#FFFFFF",
+      "accent-soft-bg": "#E3EFFB",
+      "bubble-incoming": "#FFFFFF",
+      "bubble-outgoing": "#0B6BCB",
+      "canvas": "#F0F4F8",
+      "row-selected": "#F0F4F8",
+      "unread": "#0B6BCB",
+      "presence": "#1F7A1F",
+      "promo-bg": "#FDF0E1",
+      "promo-fg": "#492B08",
+      "promo-accent": "#9A5B13",
+      "overlay": "rgba(50,56,62,0.25)"
+    },
+    "dark": {
+      "bg": "#000000",
+      "surface": "#0B0D0E",
+      "surface-2": "#171A1C",
+      "fg": "#F0F4F8",
+      "muted": "#9FA6AD",
+      "accent": "#0B6BCB"
+    }
+  },
+  "type": {
+    "families": ["Inter"],
+    "scale": ["0.75rem", "0.875rem", "1rem", "1.125rem", "1.25rem"],
+    "weights": [400, 500, 600],
+    "leading": [1.33, 1.43, 1.5]
+  },
+  "space": {
+    "base": "8px",
+    "scale": ["3px", "4px", "8px", "10px", "12px", "16px", "24px"]
+  },
+  "radius": ["2px", "6px", "8px", "12px", "16px", "50%"],
+  "shadow": [
+    "0 1px 2px rgba(21,21,21,0.08)",
+    "0 1px 2px rgba(21,21,21,0.08), 0 2px 4px rgba(21,21,21,0.08)",
+    "0 0 0 2px #FBFCFE"
+  ],
+  "motion": {
+    "durations": ["200ms", "400ms"],
+    "easings": ["ease"],
+    "triggers": ["hover", "load"],
+    "techniques": ["native-sticky-pin", "drawer-slide-in", "hover-fill-state"],
+    "scroll_effects": [
+      { "name": "pane-pin", "property": "transform", "trigger": "scroll-progress", "safety": "production-safe" },
+      { "name": "drawer-slide-in", "property": "transform", "trigger": "load", "safety": "production-safe" }
+    ],
+    "stack": ["CSS position: sticky/fixed", "CSS transitions", "CSS @keyframes (in-right)"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Font normalized to Inter — Joy UI's template family (--joy-fontFamily-body); the profile's top-ranked 'IBM Plex Sans' is the MUI docs chrome wrapping the template, not the template UI. Grounds form a 3-step light ladder: bg #FFF / surface #FBFCFE (rail+panels) / canvas #F0F4F8 (thread). Accent #0B6BCB (Joy primary-500) is rationed to outgoing bubbles, primary actions, unread dots and focus rings. Shadow[2] is the presence-dot ring (box-shadow spread in the surface color), not an elevation. Radius 6px dominates (buttons/inputs/rows); avatars 50%. reduced-motion NOT honored in source; avatar alt text absent."
+}
