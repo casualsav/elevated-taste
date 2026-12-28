@@ -47,6 +47,14 @@
     "dhash": "880ea016222a2ecc26cc122c25e3a04180d3012c07243f22392080de96583278",
     "checked": "2026-11-30"
   },
+  "production/mui-email": {
+    "dhash": "0833330e33483471310930c031603054b3e07240b140185602e102c000020000",
+    "checked": "2026-12-28"
+  },
+  "production/mui-messages": {
+    "dhash": "2206661a66112214265022cc6611652e622c26212642279aa71a8320905b2203",
+    "checked": "2026-12-28"
+  },
   "production/mui-sign-up": {
     "dhash": "900e5800e0205420d420b120b420d420d060b720b690db024b39e33e5a18ac58",
     "checked": "2026-12-07"
@@ -59,9 +67,17 @@
     "dhash": "00000800078059801980018036900190b650bcc0018019900d800c0400200000",
     "checked": "2026-11-25"
   },
+  "production/stripe-docs": {
+    "dhash": "26a689461344340c3c0c3784924c9524900c900c344432c43984349419841980",
+    "checked": "2026-12-28"
+  },
   "production/surbee": {
     "dhash": "00001aa05d400e40f618c658c258de58de50f832803266089792806081008000",
     "checked": "2026-12-15"
+  },
+  "production/tailwind-docs": {
+    "dhash": "9a683a009800980098dc28dc38dc0adc18d418d418d41ad41ad402d418cc182c",
+    "checked": "2026-12-28"
   },
   "production/zenarate": {
     "dhash": "479d080626cc6699f06719f08598f1ec20002d494b0d6f292d4b130200000c40",
