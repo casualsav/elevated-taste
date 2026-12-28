@@ -2021,6 +2021,67 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "mui-email",
+    "url": "https://v7.mui.com/joy-ui/getting-started/templates/email/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-28",
+    "award_type": null,
+    "score": null,
+    "tags": [
+      "saas",
+      "b2b",
+      "productivity",
+      "email",
+      "component-library",
+      "light",
+      "dark"
+    ],
+    "when_to_use": [
+      "messaging",
+      "navigation",
+      "dashboard"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "mui-messages",
+    "url": "https://v7.mui.com/joy-ui/getting-started/templates/messages/",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-28",
+    "award_type": "Component-library reference template (MUI Joy UI)",
+    "score": null,
+    "tags": [
+      "saas",
+      "b2b",
+      "light",
+      "chat",
+      "inbox",
+      "design-system",
+      "component-library",
+      "productivity"
+    ],
+    "when_to_use": [
+      "messaging",
+      "navigation",
+      "settings"
+    ],
+    "directions": [
+      "soft",
+      "minimalist"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "mui-sign-up",
     "url": "https://mui.com/material-ui/getting-started/templates/sign-up/",
     "source": "manual",
@@ -2946,6 +3007,34 @@
     "license_note": "private reference; not redistributed"
   },
   {
+    "slug": "stripe-docs",
+    "url": "https://docs.stripe.com/payments/accept-a-payment",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-28",
+    "award_type": "Reference",
+    "score": null,
+    "tags": [
+      "fintech",
+      "docs",
+      "developer",
+      "saas",
+      "code",
+      "light"
+    ],
+    "when_to_use": [
+      "docs",
+      "navigation"
+    ],
+    "directions": [
+      "minimalist",
+      "soft"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
     "slug": "stripe",
     "url": "https://stripe.com",
     "source": "editorial-pick",
@@ -3103,6 +3192,37 @@
     "directions": [
       "minimalist",
       "soft"
+    ],
+    "gallery_url": null,
+    "robots_ok": true,
+    "license_note": "private reference; not redistributed"
+  },
+  {
+    "slug": "tailwind-docs",
+    "url": "https://tailwindcss.com/docs/installation/using-vite",
+    "source": "manual",
+    "corpus": "production",
+    "captured": "2026-12-28",
+    "award_type": "Reference",
+    "score": null,
+    "tags": [
+      "docs",
+      "developer-tools",
+      "technical",
+      "reference",
+      "code",
+      "dark",
+      "light-and-dark"
+    ],
+    "when_to_use": [
+      "docs",
+      "onboarding",
+      "changelog",
+      "navigation"
+    ],
+    "directions": [
+      "minimalist",
+      "editorial"
     ],
     "gallery_url": null,
     "robots_ok": true,
