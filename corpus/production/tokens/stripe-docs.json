@@ -1,0 +1,60 @@
+{
+  "color": {
+    "bg": "#ffffff",
+    "surface": "#f7fafc",
+    "surface-2": "#f4f7fa",
+    "fg": "#414552",
+    "muted": "#697386",
+    "subtle": "#a3acb9",
+    "accent": "#5469d4",
+    "border": "#e3e8ee",
+    "roles": {
+      "fg-emphasized": "#1a1f36",
+      "fg-secondary": "#3c4257",
+      "nav-inactive": "#50617a",
+      "accent-brand": "#533afd",
+      "callout-tint": "#f5fbff",
+      "ring": "#d4dee9",
+      "border-strong": "#c9ced8",
+      "code-bg": "#1a2147",
+      "code-header-bg": "#212d63",
+      "code-green": "#85d996",
+      "code-cyan": "#7fd3ed",
+      "code-coral": "#fbb5b2",
+      "code-blue": "#6c8eef",
+      "focus-ring": "rgba(1,150,237,0.36)"
+    }
+  },
+  "type": {
+    "families": [
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif",
+      "Menlo, Consolas, 'Source Code Pro', monospace"
+    ],
+    "scale": ["0.8125rem", "0.875rem", "1rem", "1.3125rem", "1.5rem", "2rem"],
+    "weights": [400, 500, 600, 700],
+    "leading": [1.25, 1.4, 1.5, 1.6]
+  },
+  "space": {
+    "base": "4px",
+    "scale": ["2px", "4px", "6px", "8px", "10px", "12px", "16px", "24px", "32px", "64px"]
+  },
+  "radius": ["3px", "4px", "6px", "8px"],
+  "shadow": [
+    "0 0 0 1px #d4dee9",
+    "0 1px 1px 0 rgba(16,17,26,0.16), 0 0 0 1px #273059",
+    "0 0 0 1px #e3e8ee",
+    "0 -1px 0 0 #e3e8ee inset"
+  ],
+  "motion": {
+    "durations": ["120ms", "150ms", "200ms", "240ms", "300ms", "320ms"],
+    "easings": ["ease", "ease-in-out", "cubic-bezier(0,0.09,0.4,1)", "cubic-bezier(0,0,0.4,1)"],
+    "triggers": ["hover", "in-view"],
+    "techniques": ["sticky-scrollspy-toc", "aria-tab-swap", "hover-ring-shift"],
+    "scroll_effects": [
+      { "name": "sticky-toc-follow", "property": "transform", "trigger": "in-view", "safety": "production-safe" }
+    ],
+    "stack": ["position: sticky", "IntersectionObserver (scroll-spy)", "ARIA tablist", "CSS transitions"],
+    "reduced_motion": "not-respected"
+  },
+  "notes": "Colors converted from the frequency-ranked rgb() profile (#414552 most-common text; #5469d4 the one interactive accent; code-block navy #1a2147 with its syntax palette captured as roles, not a page theme). Type scale normalized from 13/14/16/21/24/32px; the modest ~1.5x body->H1 range is intentional (density system). Space snapped to a 4px base. Layout: flex shell, ~576px content measure inside ~1175px frame; breakpoints 768/800/1000/1200/1801. color.dark OMITTED: craft.theme.supportsDark was flagged true but its sampled dark values are degenerate (bg/accent transparent) and are really the code-block + light-UI samples, not a captured dark re-theme; no desktop-dark evidence corroborates a full dark palette."
+}
